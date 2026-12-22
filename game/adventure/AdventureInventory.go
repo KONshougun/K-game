@@ -1,8 +1,8 @@
 package adventure
 
 import (
+	"github.com/KONshougun/K-game/game/areas"
 	"github.com/KONshougun/K-game/model"
-	"github.com/KONshougun/K-game/model/area"
 	"github.com/KONshougun/K-game/model/entity/character"
 	"github.com/KONshougun/K-game/model/equipment/armor"
 	"github.com/KONshougun/K-game/model/equipment/weapon"
@@ -17,7 +17,7 @@ type AdventureInventory struct {
 
 	WorldLevel, WorldCore, Island, Day int
 
-	Area area.Area
+	Area areas.AreaId
 }
 
 func NewAdvetureInventory() *AdventureInventory {
@@ -26,6 +26,6 @@ func NewAdvetureInventory() *AdventureInventory {
 		ArmorInv:  make([]*armor.ArmorPiece, 20),
 		WorldCore: 1,
 		Island:    1,
-		Area:      area.Areas[area.Plains],
+		Area:      areas.Plains,
 	}
 }

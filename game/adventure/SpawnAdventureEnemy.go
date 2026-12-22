@@ -3,18 +3,18 @@ package adventure
 import (
 	"math/rand"
 
+	"github.com/KONshougun/K-game/game/areas"
 	"github.com/KONshougun/K-game/game/enemies"
-	"github.com/KONshougun/K-game/model/area"
-	"github.com/KONshougun/K-game/model/entity/enemy"
+	"github.com/KONshougun/K-game/model/entity"
 )
 
-func SpawnAdventureEnemy(adv *Adventure) []enemy.Enemy {
+func SpawnAdventureEnemy(adv *Adventure) []*entity.EntityData {
 
 	if adv.Inventory.Day == 0 {
-		return []enemy.Enemy{enemies.NewBandit(1, nil, nil)}
+		return []*entity.EntityData{enemies.NewBandit(1, nil, nil).GetEnemy().GetEntity()}
 	}
-	switch adv.Inventory.Area.Id {
-	case area.Plains:
+	switch adv.Inventory.Area {
+	case areas.Plains:
 		r := rand.Intn(100)
 		if r < 30 {
 

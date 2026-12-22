@@ -6,25 +6,13 @@ import (
 
 	"github.com/KONshougun/K-game/model"
 	"github.com/KONshougun/K-game/model/entity"
+	entityeventmanager "github.com/KONshougun/K-game/model/entity/entityEventManager"
 	"github.com/KONshougun/K-game/model/equipment/armor"
-	"github.com/KONshougun/K-game/model/equipment/weapon"
 	"github.com/KONshougun/K-game/model/stat"
 	"github.com/KONshougun/K-game/model/values"
 )
 
 var EnemyForcedTargets []int
-
-type Reward struct {
-	Xp          uint16
-	Gold        uint16
-	Weapons     []weapon.Weapon
-	ArmorPieces []armor.ArmorPiece
-	Items       []ItemDrop
-}
-type ItemDrop struct {
-	Item   model.Item
-	Amount uint16
-}
 
 type Enemy interface {
 	GetEnemy() *EnemyData
@@ -52,30 +40,30 @@ func (t Opponents) GetAliveEntities() []*entity.EntityData {
 type EnemyController struct{}
 type EnemyData struct {
 	*entity.EntityData
-	EnemyName
-	Name      EnemyName
 	dropItems []model.Item
 }
 
 func NewEnemy(name EnemyName, dropItems []model.Item) *EnemyData {
 	e := &EnemyData{
-		EntityData: entity.NewEntity(name.String(), EnemyController{}),
+		EntityData: entity.NewEntity(name.String(), byte(name), EnemyController{}),
 		dropItems:  dropItems,
 	}
 	e.EntityType = entity.Enemy
-	e.EnemyName = name
-	e.Class = append(e.Class, entity.EnemyClass)
+	e.Classes = append(e.Classes, entity.EnemyClass)
 	e.Abilities = make([]entity.Ability, 1)
+	e.SetBaseStats(EnemiesBaseStats[EnemyName(e.EntityName)])
+	entityeventmanager.AddBaseEvent(e.GetEntity())
 
 	return e
 }
 
-func (c *EnemyData) GetEntity() *entity.EntityData {
-	return c.EntityData
+func (e *EnemyData) GetEntity() *entity.EntityData {
+	return e.EntityData
 }
+
 func (EnemyController) Attack(e *entity.EntityData, opponents []*entity.EntityData) (map[int][]*values.Damage, int) {
 	for i, v := range slices.Backward(e.Abilities) {
-		if _, b := v.IsUsable(e); b {
+		if b, _ := v.IsUsable(e); b {
 			e.Abilities[i].CastAbility(&e.Stats)
 			return e.Abilities[i].Execute(opponents), i
 		}
@@ -108,13 +96,6 @@ func (EnemyController) GetTarget(opponents []*entity.EntityData, targetCount uin
 	}
 	return targets
 }
-
-func (e *EnemyData) GetAbility([]bool) int {
-	for i := range slices.Backward(e.Abilities) {
-		return i
-	}
-	return -1
-}
 func (e *EnemyData) SetAbilities(ad entity.AbilityData) {
 	e.Abilities[0] = entity.NewAbility(ad, func(opponents []*entity.EntityData) map[int][]*values.Damage {
 		targets := e.GetTarget(opponents, ad.TargetCount, ad.DifferentTargets, false)
@@ -128,9 +109,10 @@ func (e *EnemyData) SetAbilities(ad entity.AbilityData) {
 
 			dmg := e.Stats[stat.Atk] * ad.AtkMultiplier
 			spDmg := e.Stats[stat.SpAtk] * ad.SpAtkMultiplier
-			dmgType := e.HasCritted()
+			dmgType := e.HasCritted(ad.DmgType)
 
-			attacks[t] = append(attacks[t], e.CalculateDmg(dmg, spDmg, opponents[t].Stats, dmgType))
+			attacks[t] = append(attacks[t], values.NewDamage(e.CalculateDmg(dmg, spDmg,
+				opponents[t].Stats, dmgType), dmgType, ad.DmgTarget, values.Ability))
 		}
 		return attacks
 	})
@@ -138,7 +120,7 @@ func (e *EnemyData) SetAbilities(ad entity.AbilityData) {
 
 func (e *EnemyData) SetLevel(lvl uint8) {
 	e.Level = lvl
-	e.SetStatsOf(lvl, EnemiesBaseStats[e.EnemyName])
+	e.SetStatsOf(lvl, EnemiesBaseStats[EnemyName(e.EntityName)])
 }
 func (e *EnemyData) SetArmor(sets []armor.ArmorSet) {
 	if e.Level > 10 {
@@ -153,56 +135,12 @@ func (e *EnemyData) SetArmor(sets []armor.ArmorSet) {
 	}
 }
 
-// TODO	IN FUTURO CREARE UN PACKAGE CHE SI OCCUPA DEL DROPPING DI TUTTO
-func (e EnemyData) Reward() Reward {
-
-	r := Reward{
-		Xp:   uint16(50 * e.Level),
-		Gold: uint16((rand.Intn(int(e.Level)) + 1) * 10),
-	}
-	for _, w := range e.Weapons {
-		if w.Reward() {
-			r.Weapons = append(r.Weapons, *w)
+// TODO in futuro da spostare in un CPU_Manager
+func GetAbility(e *entity.EntityData, abilities []bool) int {
+	for i, usable := range abilities {
+		if usable {
+			return i
 		}
 	}
-	e.Armor.ForEach(func(ap armor.ArmorPiece) {
-		if ap.Reward() {
-			r.ArmorPieces = append(r.ArmorPieces, ap)
-		}
-	})
-	for _, i := range e.dropItems {
-		r.Items = append(r.Items, ItemDrop{
-			Item:   i,
-			Amount: i.Reward(e.Level),
-		})
-	}
-
-	return r
+	return -1
 }
-
-/*
-	public void printEnemy() {
-		Common.clear();
-
-		Thread thread =new Thread(()->statsApplication(false));
-		thread.start();
-
-		Common.print(nome, COLORS.cyan);
-		System.out.println(Common.getPrint("\nLivello: ", COLORS.brightCyan)+livello);
-
-		try {
-			thread.join();
-		} catch (InterruptedException e) {
-			e.printStackTrace();
-		}
-		armor.toString();
-		weapon.toString();
-		Common.print("\nStatistiche:", COLORS.yellow);
-		for(int i=0; i<statistiche.getLength();i++) {
-			System.out.println(Common.getPrint(STATS_NAMES.get(i).toString(), COLORS.brightYellow)+": "+(int)statistiche.get(i));
-		}
-		Common.pause();
-		Common.clear();
-	}
-
-*/

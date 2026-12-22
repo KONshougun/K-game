@@ -7,7 +7,6 @@ import (
 
 	"github.com/KONshougun/K-game/game/combat/effect"
 	"github.com/KONshougun/K-game/game/combat/event"
-	"github.com/KONshougun/K-game/model"
 	"github.com/KONshougun/K-game/model/equipment/armor"
 	"github.com/KONshougun/K-game/model/equipment/weapon"
 	"github.com/KONshougun/K-game/model/stat"
@@ -19,13 +18,14 @@ type EntityType byte
 const (
 	Character EntityType = iota
 	Enemy
-	Support
+	//Support
 )
 
 func (s EntityType) String() string {
 	return [...]string{
 		"Character",
 		"Enemy",
+		"Support",
 	}[s]
 }
 
@@ -33,46 +33,51 @@ type Entity interface {
 	GetEntity() *EntityData
 }
 
+// forse in futuro si potranno rimuovere
 type Controller interface {
 	Attack(e *EntityData, opponents []*EntityData) (map[int][]*values.Damage, int)
 	GetTarget(targets []*EntityData, targetCount uint8, differentTargets, randomTargets bool) []int
 }
 
 type FightStats struct {
+	Stats stat.Stats
+
 	Shield, MaxHp, MaxSt, MaxMp float64
 }
 type EntityData struct {
 	Controller
 	EntityType
 
-	Level     uint8
-	MaxLvl    uint8
-	Name      string //rimuovibile
-	Class     []EntityClass
-	Weapons   []*weapon.Weapon
-	Armor     armor.Armor
+	Name       string
+	EntityName byte
+	Level      uint8
+	MaxLvl     uint8
+	Classes    []EntityClass
+
+	Weapons []*weapon.Weapon
+	Armor   armor.Armor
+
 	Abilities []Ability
 	Passives  []Passive
+
 	BaseStats stat.Stats
-	Stats     stat.Stats
+	FightStats
 
 	Effects [event.EventCount][]effect.Effect
 	Buffs   []effect.Buff
-	*FightStats
 }
 
-func NewEntity(name string, c Controller) *EntityData {
+func NewEntity(name string, eName byte, c Controller) *EntityData {
 	e := &EntityData{
 		Controller: c,
-
+		Name:       name,
+		EntityName: eName,
 		Level:      1,
 		MaxLvl:     100,
-		Name:       name,
 		Weapons:    make([]*weapon.Weapon, 0, 1),
 		Armor:      armor.NewArmor(),
-		FightStats: &FightStats{},
+		FightStats: FightStats{},
 	}
-	e.AddBaseEvent()
 	return e
 }
 
@@ -81,109 +86,73 @@ func (e *EntityData) SetBaseStats(s stat.Stats) {
 }
 
 func (e *EntityData) SetStatsOf(lvl uint8, baseStat stat.Stats) {
-
-	if e.MaxLvl <= 1 {
-		panic("MaxLvl must be greater than 1")
-	}
-	if lvl < 1 {
-		lvl = 1
-	}
-	if lvl > e.MaxLvl {
-		lvl = e.MaxLvl
-	}
-
-	var app stat.Stats
+	var multipliers stat.Stats
 
 	// Somma dei moltiplicatori delle classi
-	for _, class := range e.Class {
-		EntiityClassesMultiplier[class].ForEach(func(sn stat.StatName, f float64) {
-			app[stat.StatName(sn)] += f
-		})
+	for _, class := range e.Classes {
+		for sn, v := range EntiityClassesMultiplier[class] {
+			multipliers[stat.StatName(sn)] += v
+		}
 	}
 
 	// Media dei moltiplicatori
-	classCount := float64(len(e.Class))
-	app.ForEach(func(sn stat.StatName, value float64) {
-		app[sn] = value / classCount
-	})
+	classCount := float64(len(e.Classes))
+	for sn, v := range multipliers {
+		multipliers[sn] = v / classCount
+	}
 	// Progressione del livello
 	exponent := float64(lvl-1) / float64(e.MaxLvl-1)
 
 	// Calcolo statistiche
-	app.ForEach(func(sn stat.StatName, f float64) {
+	for sn, f := range multipliers {
 		e.BaseStats[sn] = baseStat[sn] * float64(math.Pow(float64(f), exponent))
-	})
+	}
 }
 
-func (e *EntityData) CalculateStats(evt event.EventData) stat.Stats {
-	var s stat.Stats
-	e.BaseStats.ForEach(func(sn stat.StatName, f float64) {
-		s[sn] = f
-	})
+func (e *EntityData) CalculateStats( /*evt event.EventData*/ ) stat.Stats {
+	var stats stat.Stats
 
-	mainStats, subStats := e.GetEquipmentStats(evt)
-	mainStats.ForEach(func(sn stat.StatName, f float64) {
-		s[sn] *= (100 + f) / 100
-	})
-	subStats.ForEach(func(sn stat.StatName, f float64) {
-		s[sn] += f
-	})
+	copy(stats[:], e.BaseStats[:])
 
-	return s
+	percStats, flatStats := e.GetEquipmentStats()
+	for sn, v := range percStats {
+		stats[sn] *= (100 + v) / 100
+	}
+	for sn, v := range flatStats {
+		stats[sn] += v
+	}
+	return stats
 }
 
-func (e *EntityData) GetEquipmentStats(evt event.EventData) (stat.Stats, stat.Stats) {
+func (e *EntityData) GetEquipmentStats() (stat.Stats, stat.Stats) {
 
-	subStats := evt.GetData()[0].(*stat.Stats)
-	mainStats := evt.GetData()[1].(*stat.Stats)
+	var percStats stat.Stats
+	var flatStats stat.Stats
 
-	if len(e.Weapons) > 0 {
-		for _, w := range e.Weapons {
-			w.MainStats.ForEach(func(sn stat.StatName, f float64) {
-				mainStats[sn] += f
-			})
-			w.SubStats.ForEach(func(sn stat.StatName, f float64) {
-				subStats[sn] += f
-			})
-			for _, eff := range weapon.WeaponStats[w.Set].Effect {
-				if eff.Event == event.SetEntityData {
-					eff.Activate(evt)
-				}
-			}
-		}
-		subStats[stat.Acc] /= float64(len(e.Weapons))
+	for _, w := range e.Weapons {
+		percStats, flatStats = w.GetStats(percStats, flatStats)
+
 	}
 
-	e.Armor.ForEach(func(ap armor.ArmorPiece) {
-		ap.MainStats.ForEach(func(sn stat.StatName, f float64) {
-			mainStats[sn] += f
-		})
-		ap.SubStats.ForEach(func(sn stat.StatName, f float64) {
-			subStats[sn] += f
-		})
+	e.Armor.ForEach(func(ap *armor.ArmorPiece) {
+		percStats, flatStats = ap.GetStats(percStats, flatStats)
 	})
-	effs := e.Armor.GetEffects()
-	for _, eff := range effs {
-		if eff.Event == event.SetEntityData {
-			eff.Activate(evt)
-		}
-	}
 
-	return *mainStats, *subStats
+	return percStats, flatStats
 }
 
-func (e *EntityData) AvailableAbilities() []bool {
+func (e *EntityData) AvailableAbilities() ([]bool, []string) {
 	abilities := make([]bool, len(e.Abilities))
 	appSrt := make([]string, len(e.Abilities))
 	for i := range e.Abilities {
-		appSrt[i], abilities[i] = e.Abilities[i].IsUsable(e)
+		abilities[i], appSrt[i] = e.Abilities[i].IsUsable(e)
 	}
-	return abilities
+	return abilities, appSrt
 }
 func (e *EntityData) CastAbility(abilityIdx int, opponents []*EntityData) map[int][]*values.Damage {
 	if abilityIdx == -1 {
 		e.Recovery()
-		return map[int][]model.Damage{}
+		return map[int][]*values.Damage{}
 	}
 	e.Abilities[abilityIdx].CastAbility(&e.Stats)
 	return e.Abilities[abilityIdx].Execute(opponents)
@@ -200,9 +169,9 @@ func (e *EntityData) Recovery() {
 	e.Stats[stat.Spd] -= 500 + e.Stats[stat.AtkSpd]
 }
 
-func (e *EntityData) CalculateDmg(dmg, spDmg float64, enemyStat stat.Stats, dmgT *values.Damage) *values.Damage {
+func (e *EntityData) CalculateDmg(dmg, spDmg float64, enemyStat stat.Stats, dmgT values.DamageType) float64 {
 	switch dmgT {
-	case model.Flat, model.Crit, model.SuperCrit:
+	case values.Flat, values.Crit, values.SuperCrit, values.UltraCrit:
 		dmg, spDmg = e.GetCritDmg(enemyStat, dmg, spDmg, dmgT)
 		def := enemyStat[stat.Def] - e.Stats[stat.Prf]
 		if def > 0 {
@@ -222,62 +191,30 @@ func (e *EntityData) CalculateDmg(dmg, spDmg float64, enemyStat stat.Stats, dmgT
 		} else {
 			spDmg -= spDef * 1.25
 		}
-		return model.Damage{
-			DmgType: dmgT,
-			Amount:  dmg + spDmg,
-		}
-	case model.Pure:
-		return model.Damage{
-			DmgType: dmgT,
-			Amount:  dmg + spDmg,
-		}
-	case model.Miss:
-		return model.Damage{DmgType: dmgT, Amount: 0}
+		return dmg + spDmg
+	case values.Pure:
+		return dmg + spDmg
+	case values.Miss:
+		return 0
 	default:
 		panic("wow")
 	}
 }
 
-func (e *EntityData) Dameged(dmg float64, dmgT model.DamageType, dmgTarget model.DamageTarget) {
-	if e.Shield > 0 && dmgT != model.Pure {
-		e.Shield -= dmg
+func (e *EntityData) Damaged(dmg *values.Damage) bool {
+	switch dmg.Target {
+	case values.ShieldDmg:
+		e.Shield -= dmg.Amount
+	case values.HealthDmg:
+		e.Stats[stat.Hp] -= dmg.Amount
+	case values.Normal:
+		e.Shield -= dmg.Amount
 		if e.Shield < 0 {
 			e.Stats[stat.Hp] += e.Shield
 			e.Shield = 0
 		}
-	} else {
-		e.Stats[stat.Hp] -= dmg
 	}
-
-}
-
-func (e *EntityData) AddBaseEvent() {
-	e.AddEffect(event.SetEntityData, effect.None, effect.ExtremeFast, func(evt event.EventData) event.EventData {
-		e.AbilitiesCdReset()
-		e.Stats = e.CalculateStats(evt)
-		e.MaxHp = e.Stats[stat.Hp]
-		e.Shield = 0
-		e.MaxSt = e.Stats[stat.St]
-		e.MaxMp = e.Stats[stat.Mp]
-		return evt
-	})
-	e.AddEffect(event.StartTurn, effect.None, effect.Normal, func(evt event.EventData) event.EventData {
-		e.RestoreEnergy()
-		e.AbilityCdReduction()
-		e.BuffCdReduction()
-		return evt
-	})
-	e.AddEffect(event.EndTurn, effect.None, effect.Normal, func(evt event.EventData) event.EventData {
-		*(evt.GetData()[3].(*bool)) = e.QtrActivasion()
-		return evt
-	})
-	e.AddEffect(event.Died, effect.Before, effect.Normal, func(evt event.EventData) event.EventData {
-		if *(evt.GetData()[6].(*bool)) {
-			return evt
-		}
-		*(evt.GetData()[6].(*bool)) = float64(rand.Intn(100)) < e.Stats[stat.Res]
-		return evt
-	})
+	return e.Stats[stat.Hp] <= 0
 }
 func (e *EntityData) AddEffect(ev event.EventType, trg effect.TriggerTiming, priority effect.PriorityType, f func(evt event.EventData) event.EventData) uint16 {
 	var id uint16
@@ -323,6 +260,10 @@ func (e *EntityData) TriggerEffects(ev event.EventType, trg effect.TriggerTiming
 			evData = ef.Activate(evData)
 		}
 	}
+
+	/*for _, w := range e.Weapons{
+		w.tri
+	}*/
 	return evData
 }
 func (e *EntityData) GetEffectsOrdered(ev event.EventType) []effect.Effect {
@@ -352,7 +293,9 @@ func (e *EntityData) RestoreEnergy() {
 }
 func (e *EntityData) AbilityCdReduction() {
 	for i := range e.Abilities {
+		//fmt.Printf("PRIMA: e.Abilities[i].Cooldown: %v\n", e.Abilities[i].Cooldown)
 		e.Abilities[i].Cooldown--
+		//fmt.Printf("DOPO: e.Abilities[i].Cooldown: %v\n", e.Abilities[i].Cooldown)
 	}
 }
 func (e *EntityData) BuffCdReduction() {
@@ -362,39 +305,45 @@ func (e *EntityData) BuffCdReduction() {
 		}
 	}
 }
-func (e *EntityData) QtrActivasion() bool {
-	return rand.Intn(100) < int(e.Stats[stat.Qtr])
-}
 
-//FIGHT FUNCS
-
+// FIGHT FUNCS
 func (e *EntityData) HasHit(defenderStat stat.Stats, abilityAcc float64) bool {
 	return rand.Intn(100) < int(e.Stats[stat.Acc]+abilityAcc-defenderStat[stat.Eva])
 }
 
-func (e *EntityData) HasCritted() model.DamageType {
+func (e *EntityData) HasCritted(dmgT values.DamageType) values.DamageType {
+	if dmgT != values.Flat {
+		return dmgT
+	}
 	rate := float64(rand.Intn(100))
 	if rate < e.Stats[stat.CritRate] {
-		if rate*2.5 < e.Stats[stat.CritRate] {
-			return model.SuperCrit
+		if rate*2 < e.Stats[stat.CritRate] {
+			if rate*5 < e.Stats[stat.CritRate] {
+				return values.UltraCrit
+			} else {
+				return values.SuperCrit
+			}
 		} else {
-			return model.Crit
+			return values.Crit
 		}
 	}
-	return model.Flat
+	return values.Flat
 }
 
-func (e *EntityData) GetCritDmg(defenderStat stat.Stats, dmg, spDmg float64, critType model.DamageType) (float64, float64) {
+func (e *EntityData) GetCritDmg(defenderStat stat.Stats, dmg, spDmg float64, critType values.DamageType) (float64, float64) {
 	if defenderStat[stat.CritRes] >= 100 {
 		panic("COGLIONE")
 	}
+	app := ((1 + e.Stats[stat.CritDmg]/100) * (1 - defenderStat[stat.CritRes]/100))
 	switch critType {
-	case model.Flat:
+	case values.Flat:
 		return dmg, spDmg
-	case model.Crit:
-		return dmg * ((1 + e.Stats[stat.CritDmg]/100) * (1 - defenderStat[stat.CritRes]/100)), spDmg * ((1 + e.Stats[stat.CritDmg]/100) * (1 - defenderStat[stat.CritRes]/100))
-	case model.SuperCrit:
-		return dmg * ((1 + e.Stats[stat.CritDmg]/100) * 1.5 * (1 - defenderStat[stat.CritRes]/100)), spDmg * ((1 + e.Stats[stat.CritDmg]/100) * 1.5 * (1 - defenderStat[stat.CritRes]/100))
+	case values.Crit:
+		return dmg * app, spDmg * app
+	case values.SuperCrit:
+		return dmg * app * 1.5, spDmg * app * 1.5
+	case values.UltraCrit:
+		return dmg * app * 3.5, spDmg * app * 3.5
 	default:
 		panic("get out")
 	}

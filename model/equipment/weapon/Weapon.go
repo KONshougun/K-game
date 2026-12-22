@@ -2,8 +2,6 @@ package weapon
 
 import (
 	"math/rand"
-	"strconv"
-	"strings"
 
 	"github.com/KONshougun/K-game/game/comm"
 	"github.com/KONshougun/K-game/model/equipment"
@@ -45,7 +43,7 @@ func (w *Weapon) Upgrade() Weapon {
 
 	w.Level++
 	for i := range w.MainStats {
-		w.MainStats[i] *= 1.1
+		w.MainStats[i].Value *= 1.1
 	}
 
 	if w.Level == w.MaxLevel {
@@ -54,26 +52,26 @@ func (w *Weapon) Upgrade() Weapon {
 
 	return *w
 }
-func (w Weapon) Reward() bool {
+
+/*func (w Weapon) Reward() bool {
 	return rand.Intn(100)-int(comm.DropRate)*5 < 70-int(w.Level*2+w.Rarity*10)
-}
+}*/
 
 func (w *Weapon) setWeaponStats() {
-	if WeaponStats[w.Set].Rarity != 0 {
-		w.Rarity = WeaponStats[w.Set].Rarity
+	if weaponStats[w.Set].rarity != 0 {
+		w.Rarity = weaponStats[w.Set].rarity
 	} else {
 		w.chooseRarity()
 	}
 	w.MaxLevel = w.Rarity * 5
 
-	WeaponStats[w.Set].MainStats.ForEach(func(sn stat.StatName, f float64) {
-		w.MainStats[sn] = f
-	})
-	WeaponStats[w.Set].SubStats.ForEach(func(sn stat.StatName, f float64) {
-		w.SubStats[sn] = f
-	})
+	w.MainStats = make([]stat.Stat, len(weaponStats[w.Set].mainStats))
+	w.SubStats = make([]stat.Stat, len(weaponStats[w.Set].subStats))
+	copy(w.MainStats, weaponStats[w.Set].mainStats)
+	copy(w.SubStats, weaponStats[w.Set].subStats)
 }
-func (w Weapon) String() string {
+
+/*func (w Weapon) String() string {
 	var str strings.Builder
 
 	str.Write([]byte(
@@ -105,3 +103,4 @@ func (w Weapon) String() string {
 
 	return str.String()
 }
+*/

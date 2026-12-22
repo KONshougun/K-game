@@ -4,6 +4,7 @@ import (
 	"github.com/KONshougun/K-game/game/combat"
 	"github.com/KONshougun/K-game/gui"
 	"github.com/KONshougun/K-game/gui/component/container"
+
 	guihandler "github.com/KONshougun/K-game/gui/guiHandler"
 	"github.com/KONshougun/K-game/model/entity/character"
 
@@ -18,10 +19,10 @@ type SetCharacterScene struct {
 	Selectable          int
 
 	Characters []character.Character
-	BtlData    combat.BattleData
+	BtlData    *combat.BattleData
 }
 
-func NewSetCharacterScene(characters []character.Character, btlData combat.BattleData) *SetCharacterScene {
+func NewSetCharacterScene(characters []character.Character, btlData *combat.BattleData) *SetCharacterScene {
 	s := &SetCharacterScene{
 		SceneData:           container.NewScene(guihandler.LoadImage("asset/background/ui/Menu_Background.png")),
 		AvailableCharacters: make([]int, 0, len(characters)),
@@ -50,7 +51,7 @@ func (s *SetCharacterScene) Update() error {
 			BtlData: s.BtlData,
 		}
 		for i := range s.AvailableCharacters {
-			data.BtlData.Team = append(data.BtlData.Team, s.Characters[i])
+			data.BtlData.Team = append(data.BtlData.Team, s.Characters[i].GetCharacter().GetEntity())
 		}
 		gui.Game.RemoveScene(data)
 	}

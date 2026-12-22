@@ -5,6 +5,8 @@ type DamageType byte
 const (
 	Flat DamageType = iota
 	Crit
+	SuperCrit
+	UltraCrit
 	Pure
 	Miss
 )

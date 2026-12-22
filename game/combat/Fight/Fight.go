@@ -1,342 +1,113 @@
 package fight
 
 import (
-	"fmt"
-
 	"github.com/KONshougun/K-game/game/combat"
 	"github.com/KONshougun/K-game/game/combat/effect"
 	"github.com/KONshougun/K-game/game/combat/event"
 	"github.com/KONshougun/K-game/game/combat/handler"
-	"github.com/KONshougun/K-game/game/comm"
-	"github.com/KONshougun/K-game/model"
+
+	"github.com/KONshougun/K-game/model/area"
 	"github.com/KONshougun/K-game/model/entity"
+	droptable "github.com/KONshougun/K-game/model/entity/enemy/dropTable"
+	entityeventm "github.com/KONshougun/K-game/model/entity/entityEventManager"
 	"github.com/KONshougun/K-game/model/stat"
+	"github.com/KONshougun/K-game/model/values"
 )
 
 func StartFight(btlData *combat.BattleData) {
 	for i := range btlData.Team {
-		btlData.Team[i].GetCharacter().TriggerEffects(event.SetEntityData, effect.None, &handler.SetEntityData{
+		btlData.Team[i].TriggerEffects(event.SetEntityData, effect.None, &handler.SetEntityData{
 			FlatStats:    stat.Stats{},
 			PercentStats: stat.Stats{},
 		})
 	}
 	for i := range btlData.Opponents {
-		btlData.Opponents[i].GetEnemy().TriggerEffects(event.SetEntityData, effect.None, &handler.SetEntityData{
+		btlData.Opponents[i].TriggerEffects(event.SetEntityData, effect.None, &handler.SetEntityData{
 			FlatStats:    stat.Stats{},
 			PercentStats: stat.Stats{},
 		})
 	}
-	team := btlData.Team.GetEntities()
-	opponents := btlData.Opponents.GetEntities()
-	btlData.TriggerEvent(event.StartFight, effect.None, &handler.StartFight{
-		Team:      team,
-		Opponents: opponents,
-		Area:      btlData.Area.Id,
+
+	triggerEvent(btlData, event.StartFight, effect.None, &handler.StartFight{
+		BtlData: btlData,
 	})
 }
 
-func (btlData *combat.BattleData) EndFight() bool {
-	team := make([]*entity.EntityData, 0, len(btlData.Team))
-	if len(team) > 0 {
-		btlData.TriggerEvent(event.EndFight, effect.None, &handler.EndFight{
-			Team: team,
-			Area: btlData.Area.Id,
-		})
-		return true
-	} else {
-		return false
-	}
-}
-func StartTurn(btlData *combat.BattleData) (entity.EntityType, int, []bool) {
-	idx, eType := btlData.getFasterEntity()
+func StartTurn(btlData *combat.BattleData) (*entity.EntityData, []bool, []string) {
+	e := getFasterEntity(btlData)
 	evData := &handler.StartTurn{
-		Team:      btlData.Team.GetAliveEntities(),
-		Opponents: btlData.Opponents.GetAliveEntities(),
-		Area:      btlData.Area.Id,
+		BtlData: btlData,
 	}
-	switch eType {
-	case entity.Character:
-		actor := btlData.Team[idx].GetCharacter().GetEntity()
-		actor.TriggerEffects(event.StartTurn, effect.None, evData)
-		return eType, idx, actor.AvailableAbilities()
-	case entity.Enemy:
-		actor := btlData.Opponents[idx].GetEnemy().GetEntity()
-		actor.TriggerEffects(event.StartTurn, effect.None, evData)
-		return eType, idx, actor.AvailableAbilities()
-	default:
-		panic("vattene a fanculo")
-	}
+
+	e.TriggerEffects(event.StartTurn, effect.None, evData)
+	a, strs := e.AvailableAbilities()
+	return e, a, strs
 }
-func StartAttack(btlData *combat.BattleData, actorType entity.EntityType, actor *entity.EntityData, abilityIdx int) map[int][]model.Damage {
-	var team, opponents []*entity.EntityData
-	switch actorType {
-	case entity.Character:
-		team = btlData.Team.GetAliveEntities()
-		opponents = btlData.Opponents.GetAliveEntities()
-	case entity.Enemy:
-		team = btlData.Opponents.GetAliveEntities()
-		opponents = btlData.Team.GetAliveEntities()
-	}
-	targets := actor.CastAbility(abilityIdx, opponents)
-
-	//TODO FORSE è RIMOVIBILE
+func StartAttack(btlData *combat.BattleData, actor *entity.EntityData, abilityIdx int) map[int][]*values.Damage {
+	return actor.CastAbility(abilityIdx, btlData.GetOpponentsOf(actor.EntityType))
+}
+func Attack(btlData *combat.BattleData, actor *entity.EntityData, targets map[int][]*values.Damage) {
 	for i := range targets {
-		for j := range targets[i] {
-			data := actor.TriggerEffects(event.DamageDealt, effect.Before, &handler.DamageDealt{
-				Team:      team,
-				Opponents: opponents,
-				Area:      btlData.Area.Id,
-				Target:    opponents[i],
-				Amount:    targets[i][j].Amount,
-				DmgType:   targets[i][j].DmgType,
-				DmgTarget: targets[i][j].DmgTarget,
-			})
-			opponents[i].TriggerEffects(event.DamageTaken, effect.Before, &handler.DamageTaken{
-				Team:      team,
-				Opponents: opponents,
-				Area:      btlData.Area.Id,
-				Actor:     actor,
-				Amount:    data.GetData()[4].(float64), //targets[i][j].Amount,
-				DmgType:   targets[i][j].DmgType,
-				DmgTarget: targets[i][j].DmgTarget,
-			})
-
-			opponents[i].Dameged(targets[i][j].Amount, targets[i][j].DmgType, targets[i][j].DmgTarget)
-
-			actor.TriggerEffects(event.DamageDealt, effect.After, &handler.DamageDealt{
-				Team:      team,
-				Opponents: opponents,
-				Area:      btlData.Area.Id,
-				Target:    opponents[i],
-				Amount:    targets[i][j].Amount,
-				DmgType:   targets[i][j].DmgType,
-				DmgTarget: targets[i][j].DmgTarget,
-			})
-
-			//Aggiorno i dati per il frontend
-			targets[i][j].Amount = data.GetData()[4].(float64)
-			if opponents[i].Stats[stat.Hp] <= 0 {
-				targets[i] = targets[i][:j+1]
-				break
-			}
-
-			opponents[i].TriggerEffects(event.DamageTaken, effect.After, &handler.DamageTaken{
-				Team:      team,
-				Opponents: opponents,
-				Area:      btlData.Area.Id,
-				Actor:     actor,
-				Amount:    targets[i][j].Amount,
-				DmgType:   targets[i][j].DmgType,
-				DmgTarget: targets[i][j].DmgTarget,
-			})
+		for _, dmg := range targets[i] {
+			entityeventm.Attack{
+				BtlData: btlData,
+				Actor:   actor,
+				Target:  btlData.GetOpponentsOf(actor.EntityType)[i],
+				Dmg:     dmg,
+			}.Exec()
 		}
 	}
-	return targets
 }
+func EndTurn(btlData *combat.BattleData, actor *entity.EntityData) bool {
 
-func CheckDeath(btlData *combat.BattleData, targets map[int][]model.Damage) {
-	//Controllo se ci sono stati morti
-
-	death := true
-
-	for death {
-		death = false
-
-		//Controllo i characters
-		//for
-
-		//Controllo gli enemy
-	}
-
-	/*
-		found := true
-		for found {
-			found = false
-			app := 0
-			for i := range slices.Sorted(maps.Keys(targets)) {
-				if opponents[i-app].Stats[stat.Hp] <= 0 {
-					evt := opponents[i-app].TriggerEffects(event.Died, effect.Before, &handler.Died{
-						Team:      team,
-						Opponents: opponents,
-						Area:      area.Id,
-						Actor:     actor,
-						Amount:    targets[i][len(targets[i])-1].Amount,
-						DmgType:   targets[i][len(targets[i])-1].DmgType,
-						IsAlive:   false,
-					})
-					if !*(evt.GetData()[6].(*bool)) {
-						evt = opponents[i-app].TriggerEffects(event.Died, effect.After, &handler.Died{
-							Team:      team,
-							Opponents: opponents,
-							Area:      area.Id,
-							Actor:     actor,
-							Amount:    targets[i][len(targets[i])-1].Amount,
-							DmgType:   targets[i][len(targets[i])-1].DmgType,
-							IsAlive:   false,
-						})
-						if !*(evt.GetData()[6].(*bool)) {
-							fmt.Println(comm.BrightCyan.Write(opponents[i-app].Name) + " è stato eliminato")
-							opponents = append(opponents[:i-app], opponents[i+1-app:]...)
-							app++
-							found = true
-						} else {
-							fmt.Println(comm.BrightCyan.Write(opponents[i-app].Name) + " è rinato")
-							opponents[i-app].TriggerEffects(event.Revived, effect.After, &handler.Revived{
-								Team:      team,
-								Opponents: opponents,
-								Area:      area.Id,
-							})
-						}
-					} else {
-						fmt.Println(comm.BrightCyan.Write(opponents[i-app].Name) + " è sopravvissuto")
-						opponents[i-app].TriggerEffects(event.Resist, effect.After, &handler.Resist{
-							Team:      team,
-							Opponents: opponents,
-							Area:      area.Id,
-						})
-					}
-				}
-			}
-		}*/
-}
-func EndTurn(btlData *combat.BattleData, actorType entity.EntityType, actor *entity.EntityData) bool {
-	team := btlData.Team.GetAliveEntities()
-	opponents := btlData.Opponents.GetAliveEntities()
 	evt := actor.TriggerEffects(event.EndTurn, effect.None, &handler.EndTurn{
-		Team:         team,
-		Opponents:    opponents,
-		Area:         btlData.Area.Id,
+		BtlData:      btlData,
 		QtrActivated: false,
 	})
-	if *(evt.GetData()[3].(*bool)) && len(opponents) > 0 {
-		fmt.Println(comm.Cyan.Write(actor.Name) + " ha attivato il QTR!!")
-		actor.TriggerEffects(event.QtrTrigged, effect.None, &handler.QtrTrigged{
-			Team:      team,
-			Opponents: opponents,
-			Area:      btlData.Area.Id,
-		})
+	ev, _ := evt.(*handler.EndTurn)
+	if ev.QtrActivated && len(btlData.GetOpponentsOf(actor.EntityType)) > 0 {
 		return true
 	}
 	return false
 }
-func TriggerEvent(btlData *combat.BattleData, ev event.EventType, trg effect.TriggerTiming, evtData event.EventData) {
-	for _, c := range btlData.Team.GetAliveEntities() {
+func QTRAttack(btlData *combat.BattleData, actor *entity.EntityData) ([]bool, []string) {
+	actor.TriggerEffects(event.QtrTrigged, effect.None, &handler.QtrTrigged{
+		BtlData: btlData,
+	})
+	return actor.AvailableAbilities()
+}
+
+func EndFight(btlData *combat.BattleData) (bool, droptable.Reward) {
+	if len(btlData.Team) > 0 && len(btlData.Opponents) == 0 {
+		triggerEvent(btlData, event.EndFight, effect.None, &handler.EndFight{
+			Team: btlData.Team,
+			Area: btlData.Area,
+		})
+		return true, droptable.GetReward(btlData.Opponents)
+	} else {
+		return false, droptable.Reward{}
+	}
+}
+func triggerEvent(btlData *combat.BattleData, ev event.EventType, trg effect.TriggerTiming, evtData event.EventData) {
+	for _, c := range btlData.Team {
 		c.TriggerEffects(ev, trg, evtData)
 	}
-	for _, e := range btlData.Opponents.GetAliveEntities() {
+	for _, e := range btlData.Opponents {
 		e.TriggerEffects(ev, trg, evtData)
 	}
-	btlData.Area.TriggerEffects(ev, trg, evtData)
+	area.Areas[btlData.Area].TriggerEffects(ev, trg, evtData)
 }
-func getFasterEntity(btlData *combat.BattleData) (int, entity.EntityType) {
-	team := btlData.Team.GetAliveEntities()
-	var idEntity int
-	var maxSpd float64 = team[0].Stats[stat.Spd]
-	var eT entity.EntityType
-	for i := range team {
-		if team[i].Stats[stat.Spd] > maxSpd {
-			maxSpd = team[i].Stats[stat.Spd]
-			idEntity = i
-			eT = entity.Character
+func getFasterEntity(btlData *combat.BattleData) *entity.EntityData {
+	faster := btlData.Team[0]
+	for i := 1; i < len(btlData.Team); i++ {
+		if btlData.Team[i].Stats[stat.Spd] > faster.Stats[stat.Spd] {
+			faster = btlData.Team[i]
 		}
 	}
-	opponents := btlData.Opponents.GetAliveEntities()
-	for i := range opponents {
-		if opponents[i].Stats[stat.Spd] > maxSpd {
-			maxSpd = opponents[i].Stats[stat.Spd]
-			eT = entity.Enemy
+	for _, e := range btlData.Opponents {
+		if e.Stats[stat.Spd] > faster.Stats[stat.Spd] {
+			faster = e
 		}
 	}
-	return idEntity, eT
+	return faster
 }
-
-/*
-
-func attack(team, opponents []*entity.EntityData, area area.Area, actorIdx int) ([]*entity.EntityData, []*entity.EntityData) {
-
-qtrTrigged:
-		//Controllo se ci sono stati morti
-		found := true
-		for found {
-			found = false
-			app := 0
-			for i := range slices.Sorted(maps.Keys(targets)) {
-				if opponents[i-app].Stats[stat.Hp] <= 0 {
-					evt := opponents[i-app].TriggerEffects(event.Died, effect.Before, &handler.Died{
-						Team:      team,
-						Opponents: opponents,
-						Area:      area.Id,
-						Actor:     actor,
-						Amount:    targets[i][len(targets[i])-1].Amount,
-						DmgType:   targets[i][len(targets[i])-1].DmgType,
-						IsAlive:   false,
-					})
-					if !*(evt.GetData()[6].(*bool)) {
-						evt = opponents[i-app].TriggerEffects(event.Died, effect.After, &handler.Died{
-							Team:      team,
-							Opponents: opponents,
-							Area:      area.Id,
-							Actor:     actor,
-							Amount:    targets[i][len(targets[i])-1].Amount,
-							DmgType:   targets[i][len(targets[i])-1].DmgType,
-							IsAlive:   false,
-						})
-						if !*(evt.GetData()[6].(*bool)) {
-							fmt.Println(comm.BrightCyan.Write(opponents[i-app].Name) + " è stato eliminato")
-							opponents = append(opponents[:i-app], opponents[i+1-app:]...)
-							app++
-							found = true
-						} else {
-							fmt.Println(comm.BrightCyan.Write(opponents[i-app].Name) + " è rinato")
-							opponents[i-app].TriggerEffects(event.Revived, effect.After, &handler.Revived{
-								Team:      team,
-								Opponents: opponents,
-								Area:      area.Id,
-							})
-						}
-					} else {
-						fmt.Println(comm.BrightCyan.Write(opponents[i-app].Name) + " è sopravvissuto")
-						opponents[i-app].TriggerEffects(event.Resist, effect.After, &handler.Resist{
-							Team:      team,
-							Opponents: opponents,
-							Area:      area.Id,
-						})
-					}
-				}
-			}
-		}
-
-		evt := actor.TriggerEffects(event.EndTurn, effect.None, &handler.EndTurn{
-			Team:         team,
-			Opponents:    opponents,
-			Area:         area.Id,
-			QtrActivated: false,
-		})
-		if *(evt.GetData()[3].(*bool)) && len(opponents) > 0 {
-			fmt.Println(comm.Cyan.Write(actor.Name) + " ha attivato il QTR!!")
-			actor.TriggerEffects(event.QtrTrigged, effect.None, &handler.QtrTrigged{
-				Team:      team,
-				Opponents: opponents,
-				Area:      area.Id,
-			})
-			goto qtrTrigged
-		}
-		return team, opponents
-	}
-
-	func Fight(btlData BattleData) bool {
-		team, opponents := NewBattle(btlData)
-
-		for len(team) > 0 && len(opponents) > 0 {
-			index, eType := GetFasterEntity(team, opponents)
-			switch eType {
-			case entity.Character:
-				team, opponents = attack(team, opponents, btlData.Area, index)
-			case entity.Enemy:
-				team, opponents = attack(opponents, team, btlData.Area, index)
-
-			}
-		}
-		return EndBattle(team, opponents, btlData.Area)
-	}
-*/

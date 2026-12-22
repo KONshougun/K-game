@@ -5,11 +5,6 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 )
 
-/*type Controller interface {
-	Update()
-	Draw(screen *ebiten.Image)
-}*/
-
 type Component interface {
 	Update() error
 	Draw(screen *ebiten.Image)
@@ -22,7 +17,7 @@ type ComponentData struct {
 	guihandler.Area
 }
 
-func NewComponentData( /*controller Controller,*/ area guihandler.Area) *ComponentData {
+func NewComponentData(area guihandler.Area) *ComponentData {
 	return &ComponentData{
 		//Controller: controller,
 		Area: area,

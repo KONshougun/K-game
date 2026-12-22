@@ -18,6 +18,8 @@ type AbilityData struct {
 	Unlock           bool
 	TargetCount      uint8
 	DifferentTargets bool
+	DmgType          values.DamageType
+	DmgTarget        values.DamageTarget
 
 	CooldownCost  int8
 	StCost        float64
@@ -45,22 +47,23 @@ func (a *Ability) CastAbility(stats *stat.Stats) {
 	stats[stat.Mp] *= (100 - float64(a.MpCostPercent)) / 100
 	stats[stat.Mp] -= float64(a.MpCost)
 	a.Cooldown = a.CooldownCost
+	//fmt.Printf("a.Cooldown: %v\n", a.Cooldown)
 }
 
-func (a *Ability) IsUsable(e *EntityData) (string, bool) {
+func (a *Ability) IsUsable(e *EntityData) (bool, string) {
 	if !a.Unlock {
-		return "Non sbloccata", false
+		return false, "Non sbloccata"
 	}
 	if a.Cooldown >= 0 {
-		return "In ricarica", false
+		return false, "In ricarica"
 	}
 	if e.Stats[stat.St] < float64(a.StCost)+e.Stats[stat.St]*float64(a.StCostPercent)/100 {
-		return "Stamina insufficiente", false
+		return false, "Stamina insufficiente"
 	}
 	if e.Stats[stat.Mp] < float64(a.MpCost)+e.Stats[stat.Mp]*float64(a.MpCostPercent)/100 {
-		return "Mana insufficiente", false
+		return false, "Mana insufficiente"
 	}
-	return "", true
+	return true, ""
 }
 
 func (a Ability) String() string {

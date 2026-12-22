@@ -2,23 +2,25 @@ package armor
 
 import (
 	"fmt"
-	"github.com/KONshougun/K-game/game/combat/effect"
-	"github.com/KONshougun/K-game/game/comm"
-	"strings"
 )
+
+type SetCounter struct {
+	Set   ArmorSet
+	Value uint8
+}
 
 type Armor struct {
 	armorPieces [TypeCount]*ArmorPiece
-	sets        map[ArmorSet]uint8
+	sets        []SetCounter
 }
 
 func NewArmor(aps ...*ArmorPiece) Armor {
 	armor := Armor{
-		sets: make(map[ArmorSet]uint8, 5),
+		sets: make([]SetCounter, 0, 5),
 	}
 	for _, ap := range aps {
 		if !armor.AddPiece(ap) {
-			panic(fmt.Sprintf("Il pezzo %v è ripetuto più volte", ap.Type))
+			panic(fmt.Sprintf("Il pezzo %v è ripetuto più volte", ap.pieceType))
 		}
 	}
 
@@ -26,10 +28,13 @@ func NewArmor(aps ...*ArmorPiece) Armor {
 }
 
 func (armor *Armor) AddPiece(ap *ArmorPiece) bool {
-	ap.IsValid()
-	if armor.armorPieces[ap.Type] == nil {
-		armor.armorPieces[ap.Type] = ap
-		armor.sets[ap.Set]++
+	if ap == nil {
+		return false
+	}
+
+	if armor.armorPieces[ap.pieceType] == nil {
+		armor.armorPieces[ap.pieceType] = ap
+		armor.setArmorSet(ap.set, true)
 		return true
 	} else {
 		return false
@@ -37,75 +42,59 @@ func (armor *Armor) AddPiece(ap *ArmorPiece) bool {
 }
 func (armor *Armor) RemovePiece(t ArmorPieceType) bool {
 	if armor.armorPieces[t] != nil {
-		armor.sets[armor.armorPieces[t].Set]--
+		armor.setArmorSet(armor.armorPieces[t].set, false)
 		armor.armorPieces[t] = nil
 		return true
 	} else {
 		return false
 	}
 }
-func (armor *Armor) SetPiece(ap *ArmorPiece) {
-	ap.IsValid()
-	armor.RemovePiece(ap.Type)
+func (armor *Armor) SetPiece(ap *ArmorPiece) bool {
+	if ap == nil {
+		return false
+	}
+	armor.RemovePiece(ap.pieceType)
 	armor.AddPiece(ap)
+	return true
 }
-func (armor Armor) GetPiece(t ArmorPieceType) (ArmorPiece, bool) {
-	if armor.armorPieces[t] != nil {
-		return *armor.armorPieces[t], true
+func (armor *Armor) setArmorSet(set ArmorSet, toAdd bool) {
+	for i := 0; i < len(armor.sets); i++ {
+		if armor.sets[i].Set == set {
+			if toAdd {
+				armor.sets[i].Value++
+			} else {
+				armor.sets[i].Value--
+			}
+			return
+		}
 	}
-	return ArmorPiece{}, false
+	if toAdd {
+		armor.sets = append(armor.sets, SetCounter{
+			Set:   set,
+			Value: 1,
+		})
+	}
 }
-func (armor Armor) GetEffects() []effect.Effect {
-	effs := make([]effect.Effect, 0, len(armor.sets))
-	for set, v := range armor.sets {
-		effs = append(effs, getEffects(set, v)...)
-	}
-	return effs
+func (armor Armor) GetPiece(t ArmorPieceType) *ArmorPiece {
+	return armor.armorPieces[t]
+}
+func (a Armor) Sets() []SetCounter {
+	return a.sets
 }
 
-func (armor Armor) ForEach(f func(ArmorPiece)) {
+/*
+	func (armor Armor) GetEffects() []effect.Effect {
+		effs := make([]effect.Effect, 0, len(armor.sets))
+		for i := 0; i < len(armor.sets); i++ {
+			effs = append(effs, getEffects(armor.sets[i].Set, armor.sets[i].Value)...)
+		}
+		return effs
+	}
+*/
+func (armor Armor) ForEach(f func(*ArmorPiece)) {
 	for _, ap := range armor.armorPieces {
 		if ap != nil {
-			f(*ap)
+			f(ap)
 		}
 	}
-}
-func (a Armor) ForEachSet(f func(ArmorSet, uint8)) {
-	for i, v := range a.sets {
-		if v > 1 {
-			f(ArmorSet(i), v)
-		}
-	}
-}
-
-func (armor Armor) String() string {
-	isEmpty := true
-	armor.ForEach(func(ap ArmorPiece) {
-		isEmpty = false
-	})
-	if isEmpty {
-		return "Nessuna armatura equipaggiata al momento"
-	}
-
-	var str strings.Builder
-	str.WriteString(comm.BrightYellow.Write("Armatura equipaggiata:\n"))
-	armor.ForEach(func(ap ArmorPiece) {
-		str.WriteString(ap.String())
-	})
-
-	//SBAGLIATO
-	var appStr strings.Builder
-	armor.ForEachSet(func(as ArmorSet, u uint8) {
-		appStr.WriteString(comm.Cyan.Write(as.String()))
-		appStr.Write([]byte("\n" + ArmorEffects[as].effects[0].Description + "\n"))
-		if u > 4 {
-			appStr.Write([]byte(ArmorEffects[as].effects[1].Description + "\n"))
-		}
-	})
-	if appStr.Cap() != 0 {
-		str.WriteString(comm.Yellow.Write("\nSet attivi:\n"))
-		str.WriteString(appStr.String())
-	}
-
-	return str.String()
 }

@@ -22,7 +22,30 @@ const (
 	Kayn
 	Akari
 	Thalorn
+
+	EnemyCount
 )
+
+func (e EnemyName) String() string {
+	return [...]string{
+		"Bandit",
+		"Lupo",
+		"Goblin",
+		"Scheletro",
+		"Zombie",
+		"Lupo Mannaro",
+		"Vampiro",
+		"Fantasma",
+		"Coccodrillo",
+		"Paguro Gigante",
+		"Tritone",
+		"Nokk",
+
+		"Kayn",
+		"Akari",
+		"Thalorn",
+	}[e]
+}
 
 var EnemiesBaseStats = map[EnemyName]stat.Stats{
 	Bandit: {
@@ -47,25 +70,4 @@ var EnemiesBaseStats = map[EnemyName]stat.Stats{
 		stat.Res:      5,
 		stat.Qtr:      5,
 	},
-}
-
-func (e EnemyName) String() string {
-	return [...]string{
-		"Bandit",
-		"Lupo",
-		"Goblin",
-		"Scheletro",
-		"Zombie",
-		"Lupo Mannaro",
-		"Vampiro",
-		"Fantasma",
-		"Coccodrillo",
-		"Paguro Gigante",
-		"Tritone",
-		"Nokk",
-
-		"Kayn",
-		"Akari",
-		"Thalorn",
-	}[e]
 }

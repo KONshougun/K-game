@@ -3,6 +3,7 @@ package guiadventure
 import (
 	"github.com/KONshougun/K-game/game/adventure"
 	"github.com/KONshougun/K-game/gui/component/container"
+
 	guihandler "github.com/KONshougun/K-game/gui/guiHandler"
 
 	"github.com/hajimehoshi/ebiten/v2"

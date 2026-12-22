@@ -5,7 +5,7 @@ import "math/rand"
 type Item byte
 
 const (
-	Monete Item = iota
+	Gold Item = iota
 	PellicciaLupo
 	Scaglie
 	Ossa
@@ -33,6 +33,14 @@ func (i Item) String() string {
 		"Pozioni xp",
 	}[i]
 }
+
+/*func (i Item) Drop(lvl uint8){
+	v := [...]uint16{
+		50,
+		//TODO
+	}[i]
+	return v * (5+lvl) / 5 * 
+}*/
 
 type UniqueItem byte
 

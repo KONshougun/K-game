@@ -7,6 +7,7 @@ import (
 	"github.com/KONshougun/K-game/gui/component"
 	"github.com/KONshougun/K-game/gui/component/container"
 	guihandler "github.com/KONshougun/K-game/gui/guiHandler"
+
 	"github.com/KONshougun/K-game/model/entity"
 	"github.com/KONshougun/K-game/model/stat"
 
@@ -22,7 +23,8 @@ type ActionPanel struct {
 	//BuffList []*ebiten.Image			 //FUTURO
 }
 
-func NewActionMenu(s *BattleScene, data *entity.EntityData, abilitiesState []bool, area guihandler.Area) *ActionPanel {
+//TODO dovrei usare strs per segnalare il caso in cui l'avversario usi un'abilità non utilizzabile
+func NewActionMenu(s *BattleScene, data *entity.EntityData, abilitiesState []bool, strs []string, area guihandler.Area) *ActionPanel {
 	p := &ActionPanel{
 		Panel: container.NewPanel(area, guihandler.LoadImage("asset/background/ui/Action_Background.png")),
 		//Data:  data,
@@ -97,7 +99,7 @@ func NewActionMenu(s *BattleScene, data *entity.EntityData, abilitiesState []boo
 			Width:  area.Width * 0.09,
 			Height: area.Width * 0.09,
 		}, func() {
-			s.Attack(entity.Character, data, i)
+			s.Attack(data, i)
 		})
 		abilityBtns[i].Locked = !abilitiesState[i]
 	}

@@ -28,44 +28,80 @@ func (w WeaponSet) String() string {
 }
 
 type WeaponData struct {
-	Rarity    uint8
-	MainStats stat.Stats
-	SubStats  stat.Stats
+	rarity    uint8
+	mainStats []stat.Stat
+	subStats  []stat.Stat
 	Effect    []effect.Effect
-	EffectStr []string
+	effectStr []string
 }
 
-var WeaponStats = [SetCount]WeaponData{
+var weaponStats = [SetCount]WeaponData{
 	Std: {
-		MainStats: stat.Stats{
-			stat.Atk: 5,
+		mainStats: []stat.Stat{
+			{
+				Name:  stat.Atk,
+				Kind:  stat.Percent,
+				Value: 5,
+			},
 		},
-		SubStats: stat.Stats{
-			stat.Acc: 30,
-			stat.Spd: 20,
+		subStats: []stat.Stat{
+			{
+				Name:  stat.Acc,
+				Kind:  stat.Flat,
+				Value: 30,
+			},
+			{
+				Name:  stat.Spd,
+				Kind:  stat.Flat,
+				Value: 20,
+			},
 		},
 	},
 	Ossa: {
-		MainStats: stat.Stats{
-			stat.Atk: 5,
+		mainStats: []stat.Stat{
+			{
+				Name:  stat.Atk,
+				Kind:  stat.Percent,
+				Value: 5,
+			},
 		},
-		SubStats: stat.Stats{
-			stat.Acc: 30,
-			stat.Hp:  30,
+		subStats: []stat.Stat{
+			{
+				Name:  stat.Acc,
+				Kind:  stat.Flat,
+				Value: 30,
+			},
+			{
+				Name:  stat.Hp,
+				Kind:  stat.Flat,
+				Value: 30,
+			},
 		},
 	},
 	Scaglie: {
-		MainStats: stat.Stats{
-			stat.Atk: 5,
+		mainStats: []stat.Stat{
+			{
+				Name:  stat.Atk,
+				Kind:  stat.Percent,
+				Value: 5,
+			},
 		},
-		SubStats: stat.Stats{
-			stat.Acc: 30,
-			stat.Def: 25,
+		subStats: []stat.Stat{
+			{
+				Name:  stat.Acc,
+				Kind:  stat.Flat,
+				Value: 30,
+			},
+			{
+				Name:  stat.Def,
+				Kind:  stat.Flat,
+				Value: 25,
+			},
 		},
 	},
 	LunaInsanguinata: {
-		Rarity:    4,
-		EffectStr: []string{"DA PENSARE.... (magari qualcosa col crit (niente di sbroccato grazie))"},
+		rarity:    4,
+		effectStr: []string{"DA PENSARE.... (magari qualcosa col crit (niente di sbroccato grazie))"},
 		Effect: []effect.Effect{effect.NewEffect(0, event.SetEntityData, effect.After, effect.Normal, func(evData event.EventData) event.EventData {
 
 			if evData.Type() != event.SetEntityData {
@@ -75,14 +111,34 @@ var WeaponStats = [SetCount]WeaponData{
 			//DA PENSARE.... (magari qualcosa col crit (niente di sbroccato grazie))
 			return evData
 		})},
-		MainStats: stat.Stats{
-			stat.Atk:   7,
-			stat.SpAtk: 7,
+		mainStats: []stat.Stat{
+			{
+				Name:  stat.Atk,
+				Kind:  stat.Percent,
+				Value: 7,
+			},
+			{
+				Name:  stat.SpAtk,
+				Kind:  stat.Percent,
+				Value: 7,
+			},
 		},
-		SubStats: stat.Stats{
-			stat.Acc:      30,
-			stat.CritRate: 5,
-			stat.CritDmg:  10,
+		subStats: []stat.Stat{
+			{
+				Name:  stat.Acc,
+				Kind:  stat.Flat,
+				Value: 30,
+			},
+			{
+				Name:  stat.CritRate,
+				Kind:  stat.Flat,
+				Value: 5,
+			},
+			{
+				Name:  stat.CritDmg,
+				Kind:  stat.Flat,
+				Value: 10,
+			},
 		},
 	},
 }

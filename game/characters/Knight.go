@@ -3,12 +3,13 @@ package characters
 import (
 	"github.com/KONshougun/K-game/game/combat/effect"
 	"github.com/KONshougun/K-game/game/combat/event"
-	"github.com/KONshougun/K-game/model"
+	"github.com/KONshougun/K-game/game/combat/handler"
 	"github.com/KONshougun/K-game/model/entity"
 	"github.com/KONshougun/K-game/model/entity/character"
 	"github.com/KONshougun/K-game/model/equipment/armor"
 	"github.com/KONshougun/K-game/model/equipment/weapon"
 	"github.com/KONshougun/K-game/model/stat"
+	"github.com/KONshougun/K-game/model/values"
 )
 
 type Knight struct {
@@ -23,8 +24,7 @@ func NewKnight(lvl uint8, w *weapon.Weapon, a *armor.Armor) *Knight {
 	}
 	k.setAbilities()
 	k.setPassives()
-	k.SetBaseStats(character.CharactersBaseStats[k.CharacterName])
-	k.Class = append(k.Class, entity.Brawler)
+	k.Classes = append(k.Classes, entity.Brawler)
 	k.SetLevel(lvl)
 	return k
 }
@@ -41,18 +41,19 @@ func (k *Knight) setAbilities() {
 		SpdCost:       500,
 		AtkMultiplier: 1,
 		Acc:           35,
-	}, func(opponents []*entity.EntityData) map[int][]model.Damage {
+	}, func(opponents []*entity.EntityData) map[int][]*values.Damage {
 		t := k.GetTarget(opponents, k.Abilities[0].TargetCount, k.Abilities[0].DifferentTargets, false)[0]
 
-		attacks := make(map[int][]model.Damage, k.Abilities[0].TargetCount)
+		attacks := make(map[int][]*values.Damage, k.Abilities[0].TargetCount)
 		if !k.HasHit(opponents[t].Stats, float64(k.Abilities[0].Acc)) {
-			attacks[t] = append(attacks[t], model.Damage{DmgType: model.Miss, Amount: 0})
+			attacks[t] = append(attacks[t], values.NewDamage(0, values.Miss, values.Normal, values.Ability))
 			return attacks
 		}
 
 		dmg := k.Stats[stat.Atk] * k.Abilities[0].AtkMultiplier
-		dmgType := k.HasCritted()
-		attacks[t] = append(attacks[t], k.CalculateDmg(dmg, 0, opponents[t].Stats, dmgType))
+		dmgType := k.HasCritted(values.Flat)
+		attacks[t] = append(attacks[t], values.NewDamage(k.CalculateDmg(dmg, 0, opponents[t].Stats, dmgType),
+			dmgType, values.Normal, values.Ability))
 		return attacks
 	})
 	//SECONDA ABILITà
@@ -67,18 +68,19 @@ func (k *Knight) setAbilities() {
 		SpdCost:       550,
 		AtkMultiplier: 1,
 		Acc:           35,
-	}, func(opponents []*entity.EntityData) map[int][]model.Damage {
+	}, func(opponents []*entity.EntityData) map[int][]*values.Damage {
 		t := k.GetTarget(opponents, k.Abilities[1].TargetCount, k.Abilities[1].DifferentTargets, false)[0]
 
-		attacks := make(map[int][]model.Damage, k.Abilities[1].TargetCount)
+		attacks := make(map[int][]*values.Damage, k.Abilities[1].TargetCount)
 		if !k.HasHit(opponents[t].Stats, float64(k.Abilities[1].Acc)) {
-			attacks[t] = append(attacks[t], model.Damage{DmgType: model.Miss, Amount: 0})
+			attacks[t] = append(attacks[t], values.NewDamage(0, values.Miss, values.Normal, values.Ability))
 			return attacks
 		}
 
 		dmg := k.Stats[stat.Atk] * k.Abilities[1].AtkMultiplier
-		dmgType := k.HasCritted()
-		attacks[t] = append(attacks[t], k.CalculateDmg(dmg, 0, opponents[t].Stats, dmgType))
+		dmgType := k.HasCritted(values.Flat)
+		attacks[t] = append(attacks[t], values.NewDamage(k.CalculateDmg(dmg, 0, opponents[t].Stats, dmgType),
+			dmgType, values.Normal, values.Ability))
 
 		//Applico i debuff al target
 		opponents[t].AddBuff(effect.Buff{
@@ -105,7 +107,7 @@ func (k *Knight) setAbilities() {
 		MpCost:        30,
 		MpCostPercent: 10,
 		SpdCost:       375,
-	}, func(opponents []*entity.EntityData) map[int][]model.Damage {
+	}, func(opponents []*entity.EntityData) map[int][]*values.Damage {
 		k.AddBuff(effect.Buff{
 			Count:  3,
 			IsBuff: true,
@@ -134,7 +136,7 @@ func (k *Knight) setAbilities() {
 				k.Stats[stat.St] *= 0.70
 			},
 		})
-		return map[int][]model.Damage{}
+		return map[int][]*values.Damage{}
 	})
 	//Quarta abilità
 	k.Abilities[3] = entity.NewAbility(entity.AbilityData{
@@ -151,28 +153,29 @@ func (k *Knight) setAbilities() {
 		AtkMultiplier:   1.30,
 		SpAtkMultiplier: 1,
 		Acc:             40,
-	}, func(opponents []*entity.EntityData) map[int][]model.Damage {
+	}, func(opponents []*entity.EntityData) map[int][]*values.Damage {
 
 		target := k.GetTarget(opponents, k.Abilities[3].TargetCount, k.Abilities[3].DifferentTargets, false)[0]
 
-		attacks := make(map[int][]model.Damage, 3)
+		attacks := make(map[int][]*values.Damage, 3)
 		for i := target - 1; i <= target+1; i++ {
 			if i < 0 || i >= len(opponents) {
 				continue
 			}
 			if !k.HasHit(opponents[i].Stats, float64(k.Abilities[3].Acc)) {
-				attacks[i] = append(attacks[i], model.Damage{DmgType: model.Miss, Amount: 0})
+				attacks[i] = append(attacks[i], values.NewDamage(0, values.Miss, values.Normal, values.Ability))
 				continue
 			}
 
-			dmgType := k.HasCritted()
+			dmgType := k.HasCritted(values.Flat)
 			spDmg := k.Stats[stat.SpAtk] * float64(k.Abilities[3].SpAtkMultiplier)
 			var dmg float64 = 0
 			if i == target {
 				dmg = k.Stats[stat.Atk] * float64(k.Abilities[3].AtkMultiplier)
 			}
 
-			attacks[i] = append(attacks[i], k.CalculateDmg(dmg, spDmg, opponents[i].Stats, dmgType))
+			attacks[i] = append(attacks[i], values.NewDamage(k.CalculateDmg(dmg, spDmg, opponents[i].Stats, dmgType),
+				dmgType, values.Normal, values.Ability))
 		}
 		return attacks
 	})
@@ -181,7 +184,6 @@ func (k *Knight) setAbilities() {
 // TODO
 func (k *Knight) setPassives() {
 	k.Passives = append(k.Passives, entity.NewPassive(false, "Aumenta attacco subendo danni", event.DamageTaken, effect.After, effect.Normal, func(evt event.EventData) event.EventData {
-
 		return evt
 	}), entity.NewPassive(false, "Si cura in base al danno inflitto", event.DamageDealt, effect.After, effect.Normal, func(evt event.EventData) event.EventData {
 
@@ -204,7 +206,7 @@ func (k *Knight) AwakenAbility(index int) {
 			SpdCost:       600,
 			AtkMultiplier: 1,
 			Acc:           35,
-		}, func(opponents []*entity.EntityData) map[int][]model.Damage {
+		}, func(opponents []*entity.EntityData) map[int][]*values.Damage {
 
 			targets := make([]int, 0, 3)
 			if !k.berserkMode {
@@ -212,17 +214,18 @@ func (k *Knight) AwakenAbility(index int) {
 			} else {
 				targets = k.GetTarget(opponents, 3, k.Abilities[1].DifferentTargets, true)
 			}
-			attacks := make(map[int][]model.Damage, len(targets))
+			attacks := make(map[int][]*values.Damage, len(targets))
 			for _, t := range targets {
 				if !k.HasHit(opponents[t].Stats, float64(k.Abilities[1].Acc)) {
-					attacks[t] = append(attacks[t], model.Damage{DmgType: model.Miss, Amount: 0})
+					attacks[t] = append(attacks[t], values.NewDamage(0, values.Miss, values.Normal, values.Ability))
 					return attacks
 				}
 
-				dmgType := k.HasCritted()
+				dmgType := k.HasCritted(values.Flat)
 				//PSY DMG
 				dmg := k.Stats[stat.Atk] * k.Abilities[1].AtkMultiplier
-				attacks[t] = append(attacks[t], k.CalculateDmg(dmg, 0, opponents[t].Stats, dmgType))
+				attacks[t] = append(attacks[t], values.NewDamage(k.CalculateDmg(dmg, 0, opponents[t].Stats, dmgType),
+					dmgType, values.Normal, values.Ability))
 
 				var appIdEff uint16
 				//Applico i debuff al target
@@ -231,9 +234,8 @@ func (k *Knight) AwakenAbility(index int) {
 						opponents[t].Stats[stat.Def] *= 0.95
 						opponents[t].Stats[stat.SpDef] *= 0.95
 						appIdEff = opponents[t].AddEffect(event.HealTaken, effect.Before, effect.Normal, func(evt event.EventData) event.EventData {
-							if *(evt.GetData()[5].(*model.HealType)) == model.Heal {
-								*(evt.GetData()[4].(*float64)) *= 0.90
-							}
+							ev := evt.(*handler.HealTaken)
+							ev.VitalRecovery.Amount *= 0.9
 							return evt
 						})
 					}, func() {
@@ -257,7 +259,7 @@ func (k *Knight) AwakenAbility(index int) {
 			MpCost:        40,
 			MpCostPercent: 10,
 			SpdCost:       300,
-		}, func(opponents []*entity.EntityData) map[int][]model.Damage {
+		}, func(opponents []*entity.EntityData) map[int][]*values.Damage {
 
 			appStCost := make([]float64, len(k.Abilities))
 			appStCostPer := make([]uint8, len(k.Abilities))
@@ -299,7 +301,7 @@ func (k *Knight) AwakenAbility(index int) {
 					}
 				},
 			})
-			return map[int][]model.Damage{}
+			return map[int][]*values.Damage{}
 		})
 	case 3:
 		k.GetCharacter().AbilityAwakened[3] = true
@@ -318,29 +320,33 @@ func (k *Knight) AwakenAbility(index int) {
 			AtkMultiplier:   1.30,
 			SpAtkMultiplier: 1,
 			Acc:             40,
-		}, func(opponents []*entity.EntityData) map[int][]model.Damage {
+		}, func(opponents []*entity.EntityData) map[int][]*values.Damage {
 			target := k.GetTarget(opponents, k.Abilities[3].TargetCount, k.Abilities[3].DifferentTargets, false)[0]
 
-			attacks := make(map[int][]model.Damage, len(opponents))
+			attacks := make(map[int][]*values.Damage, len(opponents))
 			dmg := k.Stats[stat.Atk] * float64(k.Abilities[3].AtkMultiplier)
 			spDmg := k.Stats[stat.SpAtk]*float64(k.Abilities[3].SpAtkMultiplier) + dmg
 
 			for i := range len(opponents) {
 				if !k.HasHit(opponents[i].Stats, float64(k.Abilities[3].Acc)) {
-					attacks[i] = append(attacks[i], model.Damage{DmgType: model.Miss, Amount: 0})
+					attacks[i] = append(attacks[i], values.NewDamage(0, values.Miss, values.Normal, values.Ability))
 					continue
 				}
 
-				dmgType := k.HasCritted()
-				if i == target {
-					if k.berserkMode {
-						attacks[i] = append(attacks[i], k.CalculateDmg(dmg, spDmg, opponents[i].Stats, model.Pure))
-					} else {
-						attacks[i] = append(attacks[i], k.CalculateDmg(dmg, spDmg, opponents[i].Stats, dmgType))
-					}
+				var dmgType values.DamageType
+				if k.berserkMode {
+					dmgType = values.Pure
 				} else {
-					attacks[i] = append(attacks[i], k.CalculateDmg(0, spDmg, opponents[i].Stats, dmgType))
+					dmgType = k.HasCritted(values.Flat)
 				}
+
+				var temp float64
+				if i == target {
+					temp = k.CalculateDmg(dmg, spDmg, opponents[i].Stats, dmgType)
+				} else {
+					temp = k.CalculateDmg(0, spDmg, opponents[i].Stats, dmgType)
+				}
+				attacks[i] = append(attacks[i], values.NewDamage(temp, dmgType, values.Normal, values.Ability))
 			}
 			return attacks
 		})

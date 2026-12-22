@@ -8,7 +8,9 @@ import (
 	"github.com/KONshougun/K-game/game/combat/effect"
 	"github.com/KONshougun/K-game/game/combat/event"
 	"github.com/KONshougun/K-game/game/comm"
+
 	"github.com/KONshougun/K-game/model/entity"
+	entityeventmanager "github.com/KONshougun/K-game/model/entity/entityEventManager"
 	"github.com/KONshougun/K-game/model/equipment/armor"
 	"github.com/KONshougun/K-game/model/equipment/weapon"
 	"github.com/KONshougun/K-game/model/stat"
@@ -16,6 +18,8 @@ import (
 )
 
 var CharacterForcedTargets []int
+
+const xpScalingFactorCharacter = 1.2122855485170705
 
 type Character interface {
 	GetCharacter() *CharacterData
@@ -47,7 +51,6 @@ type AdventureStats struct {
 }
 type CharacterData struct {
 	*entity.EntityData
-	CharacterName
 
 	Xp         float64
 	XpRequired float64
@@ -61,11 +64,9 @@ type CharacterData struct {
 	*AdventureStats
 }
 
-const xpScalingFactorCharacter = 1.2122855485170705
-
 func NewCharacter(name CharacterName, a *armor.Armor, w *weapon.Weapon, wt weapon.WeaponType) *CharacterData {
 	c := &CharacterData{
-		EntityData: entity.NewEntity(name.String(), CharacterController{}),
+		EntityData: entity.NewEntity(name.String(), byte(name), CharacterController{}),
 		XpRequired: 50,
 		AdventureStats: &AdventureStats{
 			CurrHp: 1,
@@ -73,21 +74,8 @@ func NewCharacter(name CharacterName, a *armor.Armor, w *weapon.Weapon, wt weapo
 			CurrMp: 1,
 		},
 	}
-	c.AddEffect(event.SetEntityData, effect.None, effect.Fast, func(evt event.EventData) event.EventData {
-		c.AbilitiesCdReset()
-		c.Stats[stat.Hp] *= c.CurrHp
-		c.Stats[stat.St] *= c.CurrSt
-		c.Stats[stat.Mp] *= c.CurrMp
-		return evt
-	})
-	c.AddEffect(event.EndTurn, effect.None, effect.Slow, func(evt event.EventData) event.EventData {
-		c.AbilitiesCdReset()
-		c.CurrHp = c.MaxHp / c.Stats[stat.Hp]
-		c.CurrSt = c.MaxSt / c.Stats[stat.St]
-		c.CurrMp = c.MaxMp / c.Stats[stat.Mp]
-		return evt
-	})
 	c.EntityType = entity.Character
+	c.SetBaseStats(CharactersBaseStats[CharacterName(c.EntityName)])
 	c.Abilities = make([]entity.Ability, 4)
 	c.AbilityAwakened = make([]bool, 4)
 
@@ -101,6 +89,21 @@ func NewCharacter(name CharacterName, a *armor.Armor, w *weapon.Weapon, wt weapo
 		c.Armor = *a
 	}
 
+	entityeventmanager.AddBaseEvent(c.GetEntity())
+	c.AddEffect(event.StartFight, effect.None, effect.Normal, func(evt event.EventData) event.EventData {
+		c.Stats[stat.Hp] *= c.CurrHp
+		c.Stats[stat.St] *= c.CurrSt
+		c.Stats[stat.Mp] *= c.CurrMp
+		return evt
+	})
+	c.AddEffect(event.EndFight, effect.None, effect.Slow, func(evt event.EventData) event.EventData {
+		c.AbilitiesCdReset()
+		c.CurrHp = c.MaxHp / c.Stats[stat.Hp]
+		c.CurrSt = c.MaxSt / c.Stats[stat.St]
+		c.CurrMp = c.MaxMp / c.Stats[stat.Mp]
+		return evt
+	})
+
 	return c
 }
 func (c *CharacterData) GetEntity() *entity.EntityData {
@@ -109,7 +112,7 @@ func (c *CharacterData) GetEntity() *entity.EntityData {
 func (CharacterController) Attack(e *entity.EntityData, opponents []*entity.EntityData) (map[int][]*values.Damage, int) {
 	var action int
 
-	abilities := e.AvailableAbilities()
+	abilities, strs := e.AvailableAbilities()
 	fmt.Println("Selezionare l'abilità da voler utilizzare")
 	for {
 		found := false
@@ -118,7 +121,7 @@ func (CharacterController) Attack(e *entity.EntityData, opponents []*entity.Enti
 				fmt.Printf(" %v - %s\n", (i + 1), comm.Yellow.Write(e.Abilities[i].Name))
 				found = true
 			} else {
-				fmt.Printf(" %v - Non utilizzabile\n", e.Abilities[i])
+				fmt.Printf(" %v - %s\n", e.Abilities[i], strs[i])
 			}
 		}
 		if !found {
@@ -203,7 +206,7 @@ func (e *CharacterData) LevelUp() {
 		}
 	}
 
-	e.SetStatsOf(e.Level, CharactersBaseStats[e.CharacterName])
+	e.SetStatsOf(e.Level, CharactersBaseStats[CharacterName(e.EntityName)])
 	e.UnlockAbilities()
 }
 func (c *CharacterData) SetLevel(lvl uint8) {
@@ -212,7 +215,7 @@ func (c *CharacterData) SetLevel(lvl uint8) {
 		c.MaxLvl = true
 	}
 
-	c.SetStatsOf(lvl, CharactersBaseStats[c.CharacterName])
+	c.SetStatsOf(lvl, CharactersBaseStats[CharacterName(c.EntityName)])
 	c.UnlockAbilities()
 }
 

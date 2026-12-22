@@ -26,6 +26,7 @@ const (
 	Revived
 	Resist
 	Died
+	Kill
 	//...
 
 	EventCount
@@ -33,5 +34,4 @@ const (
 
 type EventData interface {
 	Type() EventType
-	GetData() []any
 }

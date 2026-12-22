@@ -1,16 +1,18 @@
-package container
+package battlescene
 
 import (
 	"fmt"
 
 	"github.com/KONshougun/K-game/gui/component"
+	"github.com/KONshougun/K-game/gui/component/container"
+
 	guihandler "github.com/KONshougun/K-game/gui/guiHandler"
 	"github.com/KONshougun/K-game/model/entity"
 	"github.com/hajimehoshi/ebiten/v2"
 )
 
 type Team struct {
-	*ContainerData
+	*container.ContainerData
 	Members []*EntityView
 }
 
@@ -19,7 +21,7 @@ func NewTeam(team []*entity.EntityData, area guihandler.Area) *Team {
 		panic("area non corretta")
 	}
 	t := &Team{
-		ContainerData: NewContainerData(area, nil),
+		ContainerData: container.NewContainerData(area, nil),
 		Members:       make([]*EntityView, 0, 4),
 	}
 	t.AddMember(team...)
@@ -55,7 +57,7 @@ func (t *Team) AddMember(members ...*entity.EntityData) bool {
 			}
 			if !found {
 				area.X += offSet * float64(j)
-				if !t.AddChild(Child{C: NewEntityView(members[i], area)}) {
+				if !t.AddChild(container.Child{C: NewEntityView(members[i], area)}) {
 					fmt.Println("daje")
 				}
 				break
@@ -64,7 +66,7 @@ func (t *Team) AddMember(members ...*entity.EntityData) bool {
 	}
 	return true
 }
-func (t *Team) AddChild(children ...Child) bool {
+func (t *Team) AddChild(children ...container.Child) bool {
 	success := true
 	for i := range children {
 		e, ok := children[i].C.(*EntityView)
@@ -127,14 +129,14 @@ func (t *Team) GetChildren() []*entity.EntityData {
 
 // RAPPORTO BASE:ALTEZZA 1:2
 type EntityView struct {
-	*Panel
+	*container.Panel
 	Data *entity.EntityData
 }
 
 func NewEntityView(data *entity.EntityData, area guihandler.Area) *EntityView {
 
 	e := &EntityView{
-		Panel: NewPanel(area, nil),
+		Panel: container.NewPanel(area, nil),
 		Data:  data,
 	}
 
@@ -168,7 +170,8 @@ func NewEntityView(data *entity.EntityData, area guihandler.Area) *EntityView {
 			Height: area.Height * 0.02,
 		},
 	)
-	e.AddChild([]Child{{healthBar, Normal}, {staminaBar, Normal}, {manaBar, Normal}, {avatar, Normal}}...)
+	e.AddChild([]container.Child{{C: healthBar}, {C: staminaBar},
+		{C: manaBar}, {C: avatar}}...)
 
 	return e
 }

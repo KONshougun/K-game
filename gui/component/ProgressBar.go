@@ -18,7 +18,6 @@ const (
 	StaminaBar
 	ManaBar
 )
-
 type BorderOptions struct {
 	BorderColor color.Color
 	BorderWidth float64

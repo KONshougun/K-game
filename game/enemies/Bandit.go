@@ -18,8 +18,6 @@ func NewBandit(lvl uint8, w *weapon.Weapon, a *armor.Armor) *Bandit {
 	b := &Bandit{
 		EnemyData: enemy.NewEnemy(enemy.Bandit, []model.Item{}),
 	}
-	b.EnemyName = enemy.Bandit
-	b.SetBaseStats(enemy.EnemiesBaseStats[b.EnemyName])
 	b.setAbilities()
 	b.SetLevel(lvl)
 
@@ -27,11 +25,9 @@ func NewBandit(lvl uint8, w *weapon.Weapon, a *armor.Armor) *Bandit {
 		weaponRate := rand.Intn(100)
 		switch {
 		case weaponRate < 60:
-			w := weapon.NewWeapon(weapon.Sword, weapon.Std)
-			b.Weapons = append(b.Weapons, w)
+			b.Weapons = append(b.Weapons, weapon.NewWeapon(weapon.Sword, weapon.Std))
 		default:
-			w := weapon.NewWeapon(weapon.Bow, weapon.Std)
-			b.Weapons = append(b.Weapons, w)
+			b.Weapons = append(b.Weapons, weapon.NewWeapon(weapon.Bow, weapon.Std))
 		}
 	} else {
 		b.Weapons = append(b.Weapons, w)

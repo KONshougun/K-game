@@ -6,7 +6,7 @@ import (
 	"image"
 	"os"
 
-	"github.com/KONshougun/K-game/model/area"
+	"github.com/KONshougun/K-game/game/areas"
 	"github.com/hajimehoshi/ebiten/v2"
 )
 
@@ -22,6 +22,6 @@ func LoadImage(path string) *ebiten.Image {
 	}
 	return ebiten.NewImageFromImage(img)
 }
-func GetCombatBackground(area area.AreaId) *ebiten.Image {
+func GetCombatBackground(area areas.AreaId) *ebiten.Image {
 	return LoadImage(fmt.Sprintf("asset/background/area/%s.png", area.String()))
 }

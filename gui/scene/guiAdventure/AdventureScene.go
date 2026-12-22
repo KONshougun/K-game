@@ -2,10 +2,12 @@ package guiadventure
 
 import (
 	"github.com/KONshougun/K-game/game/adventure"
+	"github.com/KONshougun/K-game/game/areas"
 	"github.com/KONshougun/K-game/game/combat"
 	"github.com/KONshougun/K-game/gui"
 	"github.com/KONshougun/K-game/gui/component"
 	"github.com/KONshougun/K-game/gui/component/container"
+
 	guihandler "github.com/KONshougun/K-game/gui/guiHandler"
 	battlescene "github.com/KONshougun/K-game/gui/scene/battleScene"
 	setcharactersscene "github.com/KONshougun/K-game/gui/scene/setCharactersScene"
@@ -31,13 +33,19 @@ func (s *AdvenureManager) Update() error {
 	sceneData := gui.Game.GetData()
 	if sceneData != nil {
 		switch sceneData.Type() {
+
+		//Inizio di una nuova avventura
 		case guihandler.NewAdventure:
-			s.AdvData = sceneData.GetData()[0].(*adventure.Adventure)
-			gui.Game.SetData(&guihandler.AdventureActionData{AreaId: area.Plains})
+			data := sceneData.(*guihandler.NewAdventureData)
+			s.AdvData = data.AdvData
+			gui.Game.SetData(&guihandler.AdventureActionData{AreaId: areas.Plains})
+
+		//Spostamento in un'area
 		case guihandler.AdventureAction:
-			s.AdvData.Inventory.Area = area.Areas[sceneData.GetData()[0].(area.AreaId)]
-			if s.AdvData.Inventory.Area.HasFight {
-				btlData := combat.BattleData{
+			data := sceneData.(*guihandler.AdventureActionData)
+			s.AdvData.Inventory.Area = data.AreaId
+			if area.Areas[s.AdvData.Inventory.Area].HasFight {
+				btlData := &combat.BattleData{
 					Opponents: adventure.SpawnAdventureEnemy(s.AdvData),
 					Area:      s.AdvData.Inventory.Area,
 				}
@@ -48,13 +56,17 @@ func (s *AdvenureManager) Update() error {
 				gui.Game.AddScene(NewCastleScene(s.AdvData))
 				return nil
 			}
+		//Scelta dei personaggi in combattimento
 		case guihandler.ChooseCharacter:
-			gui.Game.AddScene(battlescene.NewBattleScene(sceneData.GetData()[0].(*combat.BattleData)))
+			data := sceneData.(*guihandler.ChooseCharacterData)
+			gui.Game.AddScene(battlescene.NewBattleScene(data.BtlData))
 			return nil
+		//Fine combattimento
 		case guihandler.Fight:
-			data := sceneData.GetData()
-			if data[1].(bool) {
+			data := sceneData.(*guihandler.FightData)
+			if data.HasWon {
 				//Dare le ricompense...
+				panic("hai vinto coglione")
 			} else {
 				panic("U lost testa de cazz")
 			}

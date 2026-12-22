@@ -5,6 +5,7 @@ import (
 
 	"github.com/KONshougun/K-game/gui/component"
 	guihandler "github.com/KONshougun/K-game/gui/guiHandler"
+
 	"github.com/hajimehoshi/ebiten/v2"
 )
 
