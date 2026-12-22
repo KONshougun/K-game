@@ -1,8 +1,6 @@
 package component
 
 import (
-	"math"
-
 	guihandler "github.com/KONshougun/K-game/gui/guiHandler"
 	"github.com/hajimehoshi/ebiten/v2"
 )
@@ -18,13 +16,11 @@ func NewImage(img *ebiten.Image, area guihandler.Area) *Image {
 	i := &Image{
 		ComponentData: NewComponentData(area),
 		Img:           img,
-		Opts:          &ebiten.DrawImageOptions{},
+		Opts:          &ebiten.DrawImageOptions{Filter: ebiten.FilterLinear},
 	}
 
 	imgBounds := i.Img.Bounds()
-	scaleX := area.Width / float64(imgBounds.Dx())
-	scaleY := area.Height /**0.10*/ / float64(imgBounds.Dy())
-	scale := math.Min(scaleX, scaleY)
+	scale := min(area.Width/float64(imgBounds.Dx()), area.Height/float64(imgBounds.Dy()))
 	i.Opts.GeoM.Scale(scale, scale)
 	i.Opts.GeoM.Translate(area.X, area.Y)
 

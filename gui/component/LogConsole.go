@@ -9,10 +9,14 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
 )
 
+const logPadding = 14
+
 type LogConsole struct {
 	*ComponentData
 	*Background
-	text guihandler.Text
+	text    guihandler.Text
+	size    guihandler.TextSize
+	content guihandler.Area
 }
 
 func NewLogConsole(background *ebiten.Image, c color.Color, size guihandler.TextSize, space guihandler.TextLineSpacing,
@@ -21,6 +25,8 @@ func NewLogConsole(background *ebiten.Image, c color.Color, size guihandler.Text
 		ComponentData: NewComponentData(area),
 		Background:    NewBackground(background, area),
 		text:          guihandler.NewText("", c, size, space, horizontalAlign, verticalAlign),
+		size:          size,
+		content:       area.Inset(logPadding),
 	}
 	return l
 }
@@ -32,28 +38,28 @@ func (l *LogConsole) Update() error {
 }
 func (l *LogConsole) Draw(screen *ebiten.Image) {
 	l.Background.Draw(screen)
+	guihandler.StrokeArea(screen, l.ComponentData.Area, 2, guihandler.GoldDark)
+	a := l.content
 	l.text.Layout.GeoM.Reset()
-	l.text.Layout.GeoM.Translate(l.X+l.Width/2*float64(l.text.Layout.PrimaryAlign), l.Y+l.Height/2*float64(l.text.Layout.SecondaryAlign))
+	l.text.Layout.GeoM.Translate(a.X+a.Width/2*float64(l.text.Layout.PrimaryAlign), a.Y+a.Height/2*float64(l.text.Layout.SecondaryAlign))
 	text.Draw(screen, l.text.Content, l.text.Face, l.text.Layout)
 }
-func (l *LogConsole) AddText(str string) {
-	l.text.Content += str + "\n"
-	for !l.text.Fit(l.Area) {
 
-		l.RemoveText()
+// AddText aggiunge una riga in fondo, mandandola a capo se serve, ed elimina quelle più vecchie
+func (l *LogConsole) AddText(str string) {
+	if l.text.Content != "" {
+		l.text.Content += "\n"
+	}
+	l.text.Content += guihandler.WrapText(str, l.size, l.content.Width)
+	for !l.text.Fit(l.content) && l.RemoveText() {
 	}
 }
-func (l *LogConsole) RemoveText() {
-	i := strings.Index(l.text.Content, "\n")
-	l.text.Content = l.text.Content[i+2:]
 
-	/*f := false
-	row := strings.Split(l.text.Content, "\n")[0]
-	if row == "" {
-		fmt.Printf("l.text.Content: %v\n", l.text.Content)
+// RemoveText elimina la riga più vecchia. Restituisce false se ne resta una sola.
+func (l *LogConsole) RemoveText() bool {
+	_, rest, found := strings.Cut(l.text.Content, "\n")
+	if found {
+		l.text.Content = rest
 	}
-	l.text.Content, f = strings.CutPrefix(l.text.Content, row+"\n")
-	if !f {
-		panic("cazxxzzc")
-	}*/
+	return found
 }

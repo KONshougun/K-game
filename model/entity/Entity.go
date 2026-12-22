@@ -105,6 +105,10 @@ func (e *EntityData) SetStatsOf(lvl uint8, baseStat stat.Stats) {
 
 	// Calcolo statistiche
 	for sn, f := range multipliers {
+		//Le statistiche senza moltiplicatore non crescono: con 0 (o NaN senza classi) si azzererebbero
+		if !(f > 0) {
+			f = 1
+		}
 		e.BaseStats[sn] = baseStat[sn] * float64(math.Pow(float64(f), exponent))
 	}
 }

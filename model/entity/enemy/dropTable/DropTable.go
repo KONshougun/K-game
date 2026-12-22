@@ -73,7 +73,7 @@ func GetReward(enemies []*entity.EntityData) Reward {
 			panic("coglione")
 		}
 
-		r.Xp += uint16(50 * e.Level * (1 + comm.DropRate) / 2)
+		r.Xp += 50 * uint16(e.Level) * (1 + uint16(comm.DropRate)) / 2
 
 		table := dropTable[e.EntityName]
 		for _, drop := range table.drops {

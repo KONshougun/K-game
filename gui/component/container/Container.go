@@ -8,6 +8,7 @@ import (
 	guihandler "github.com/KONshougun/K-game/gui/guiHandler"
 
 	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/vector"
 )
 
 type QoS int8
@@ -19,6 +20,11 @@ const (
 
 	QoSCount QoS = 3
 )
+
+// Posizione nell'array dei figli: QoS parte da -1. I Fast vengono aggiornati e disegnati per primi.
+func (q QoS) index() int {
+	return int(q - Fast)
+}
 
 type Child struct {
 	C   component.Component
@@ -85,12 +91,7 @@ func (f *Fade) Draw(screen *ebiten.Image) {
 	if f.Alpha <= 0 {
 		return
 	}
-
-	overlay := ebiten.NewImage(screen.Bounds().Dx(), screen.Bounds().Dy())
-	overlay.Fill(color.Black)
-
-	op := &ebiten.DrawImageOptions{}
-	op.ColorScale.ScaleAlpha(f.Alpha)
-
-	screen.DrawImage(overlay, op)
+	b := screen.Bounds()
+	vector.FillRect(screen, float32(b.Min.X), float32(b.Min.Y), float32(b.Dx()), float32(b.Dy()),
+		color.NRGBA{A: uint8(f.Alpha * 255)}, false)
 }

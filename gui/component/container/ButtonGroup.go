@@ -9,11 +9,14 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 )
 
+// ButtonGroup è un insieme di pulsanti selezionabili, fino a MaxSelected insieme
 type ButtonGroup struct {
 	*ContainerData
 	btns        []*component.Button
-	selected    []bool
+	order       []*component.Button //selezionati, dal meno al più recente
 	MaxSelected int
+
+	OnChange func()
 }
 
 func NewButtonGroup(area guihandler.Area, maxSelected int, btns ...*component.Button) *ButtonGroup {
@@ -25,11 +28,6 @@ func NewButtonGroup(area guihandler.Area, maxSelected int, btns ...*component.Bu
 		bGroup.AddChild(Child{
 			C: btn,
 		})
-	}
-	for i := range bGroup.btns {
-		bGroup.btns[i].OnClick = func() {
-			bGroup.selected[i] = !bGroup.selected[i]
-		}
 	}
 
 	return bGroup
@@ -46,26 +44,50 @@ func (btnGroup *ButtonGroup) AddChild(children ...Child) bool {
 				btn.GetComponent().Id = 0
 			}
 			btnGroup.btns = append(btnGroup.btns, btn)
-			btnGroup.selected = append(btnGroup.selected, false)
-			i := len(btnGroup.btns) - 1
-			btnGroup.btns[i].OnClick = func() {
-				btnGroup.selected[i] = !btnGroup.selected[i]
+			btn.OnClick = func() {
+				btnGroup.Toggle(btn)
 			}
 		} else {
-			fmt.Println("Che hai passato??")
+			fmt.Println("Il pulsante non rientra nell'area del gruppo")
 			success = false
 		}
 	}
 	return success
 }
+
+// Toggle seleziona o deseleziona un pulsante. Raggiunto il limite, il più vecchio lascia il posto.
+func (btnGroup *ButtonGroup) Toggle(btn *component.Button) {
+	if btn.Selected {
+		btnGroup.deselect(btn)
+	} else {
+		if btnGroup.MaxSelected > 0 && len(btnGroup.order) >= btnGroup.MaxSelected {
+			btnGroup.deselect(btnGroup.order[0])
+		}
+		btn.Selected = true
+		btnGroup.order = append(btnGroup.order, btn)
+	}
+	if btnGroup.OnChange != nil {
+		btnGroup.OnChange()
+	}
+}
+func (btnGroup *ButtonGroup) deselect(btn *component.Button) {
+	btn.Selected = false
+	for i := range btnGroup.order {
+		if btnGroup.order[i] == btn {
+			btnGroup.order = append(btnGroup.order[:i], btnGroup.order[i+1:]...)
+			return
+		}
+	}
+}
+
 func (btnGroup *ButtonGroup) RemoveChild(ids ...uint8) bool {
 	success := true
 	for _, id := range ids {
 		app := false
 		for i := range btnGroup.btns {
 			if btnGroup.btns[i].GetComponent().Id == id {
+				btnGroup.deselect(btnGroup.btns[i])
 				btnGroup.btns = append(btnGroup.btns[:i], btnGroup.btns[i+1:]...)
-				btnGroup.selected = append(btnGroup.selected[:i], btnGroup.selected[i+1:]...)
 				app = true
 				break
 			}
@@ -76,11 +98,15 @@ func (btnGroup *ButtonGroup) RemoveChild(ids ...uint8) bool {
 	}
 	return success
 }
+
+// GetSelected restituisce gli indici dei pulsanti selezionati, in ordine di selezione
 func (btnGroup *ButtonGroup) GetSelected() []int {
-	s := make([]int, 0, len(btnGroup.btns))
-	for i := range btnGroup.selected {
-		if btnGroup.selected[i] {
-			s = append(s, i)
+	s := make([]int, 0, len(btnGroup.order))
+	for _, selected := range btnGroup.order {
+		for i := range btnGroup.btns {
+			if btnGroup.btns[i] == selected {
+				s = append(s, i)
+			}
 		}
 	}
 

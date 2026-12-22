@@ -31,7 +31,10 @@ func (p *Panel) AddChild(children ...Child) bool {
 				}
 			}
 
-			p.children[children[i].QoS] = append(p.children[children[i].QoS], children[i].C)
+			children[i].C.GetComponent().Id = app
+
+			qos := children[i].QoS.index()
+			p.children[qos] = append(p.children[qos], children[i].C)
 		} else {
 			success = false
 		}
@@ -59,6 +62,11 @@ func (p *Panel) RemoveChild(ids ...uint8) bool {
 	return success
 }
 
+// Clear rimuove tutti i figli
+func (p *Panel) Clear() {
+	p.children = [QoSCount][]component.Component{}
+}
+
 func (p *Panel) GetChildren() []component.Component {
 	c := make([]component.Component, 0)
 	for _, children := range p.children {
@@ -80,12 +88,17 @@ func (p *Panel) Update() error {
 }
 func (p *Panel) Draw(screen *ebiten.Image) {
 	p.Background.Draw(screen)
+	p.DrawChildren(screen)
+	p.Fade.Draw(screen)
+}
+
+// DrawChildren disegna i figli senza lo sfondo, per le scene che lo hanno già disegnato
+func (p *Panel) DrawChildren(screen *ebiten.Image) {
 	for qos := range p.children {
 		for _, child := range p.children[qos] {
 			child.Draw(screen)
 		}
 	}
-	p.Fade.Draw(screen)
 }
 
 func (p *Panel) GetComponent() *component.ComponentData {

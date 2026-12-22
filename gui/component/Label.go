@@ -12,6 +12,10 @@ type Label struct {
 	*ComponentData
 
 	guihandler.Text
+
+	//Testo già adattato all'area: viene ricalcolato solo se cambia Content
+	fitted, fittedFrom string
+	ready              bool
 }
 
 func NewLabel(str string, c color.Color, size guihandler.TextSize, space guihandler.TextLineSpacing,
@@ -26,16 +30,25 @@ func NewLabel(str string, c color.Color, size guihandler.TextSize, space guihand
 func (l *Label) GetComponent() *ComponentData {
 	return l.ComponentData
 }
+func (l *Label) SetColor(c color.Color) {
+	l.Layout.ColorScale.Reset()
+	l.Layout.ColorScale.ScaleWithColor(c)
+}
 func (l *Label) Update() error {
 	return nil
 }
 func (l *Label) Draw(screen *ebiten.Image) {
-	str := l.fitText()
+	if !l.ready || l.fittedFrom != l.Content {
+		l.fitted = l.fitText()
+		l.fittedFrom = l.Content
+		l.ready = true
+	}
 	l.Layout.GeoM.Reset()
 	l.Layout.GeoM.Translate(l.X+l.Width/2*float64(l.Layout.PrimaryAlign), l.Y+l.Height/2*float64(l.Layout.SecondaryAlign))
-	text.Draw(screen, str, l.Face, l.Layout)
+	text.Draw(screen, l.fitted, l.Face, l.Layout)
 }
 
+// Accorcia il testo finché entra nell'area, senza modificare Content
 func (l *Label) fitText() string {
 	const suffix = "..."
 
@@ -44,26 +57,15 @@ func (l *Label) fitText() string {
 	}
 
 	str := []rune(l.Text.Content)
-
 	for len(str) > 0 {
-		// Evita che il testo finisca con un newline prima di "..."
-		if str[len(str)-1] == '\n' {
-			str = str[:len(str)-1]
-		}
-
-		l.Content = string(str) + suffix
-
-		if l.Text.Fit(l.Area) {
-			return l.Content
-		}
-
 		str = str[:len(str)-1]
+		// Evita che il testo finisca con un newline prima di "..."
+		if len(str) > 0 && str[len(str)-1] == '\n' {
+			continue
+		}
+		if fitted := string(str) + suffix; l.Text.FitString(fitted, l.Area) {
+			return fitted
+		}
 	}
-
-	l.Content = suffix
-	if l.Text.Fit(l.Area) {
-		return l.Content
-	}
-
 	return ""
 }

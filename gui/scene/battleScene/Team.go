@@ -11,6 +11,8 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 )
 
+const maxMembers = 4
+
 type Team struct {
 	*container.ContainerData
 	Members []*EntityView
@@ -22,7 +24,7 @@ func NewTeam(team []*entity.EntityData, area guihandler.Area) *Team {
 	}
 	t := &Team{
 		ContainerData: container.NewContainerData(area, nil),
-		Members:       make([]*EntityView, 0, 4),
+		Members:       make([]*EntityView, 0, maxMembers),
 	}
 	t.AddMember(team...)
 
@@ -30,7 +32,7 @@ func NewTeam(team []*entity.EntityData, area guihandler.Area) *Team {
 }
 func (t *Team) AddMember(members ...*entity.EntityData) bool {
 	for i := range members {
-		if len(t.Members) == 4 {
+		if len(t.Members) == maxMembers {
 			return false
 		}
 		area := guihandler.Area{
@@ -39,26 +41,18 @@ func (t *Team) AddMember(members ...*entity.EntityData) bool {
 			Width:  t.Area.Width * 0.25,
 			Height: t.Area.Height * 0.75,
 		}
+		//I personaggi si dispongono a partire dal centro dello schermo verso sinistra
 		offSet := t.Area.Width * 0.25
-		if members[i].EntityType == entity.Character ||
-			members[i].EntityType == entity.Character {
-			area.X = t.Area.Width - t.Area.Width*0.25
+		if members[i].EntityType == entity.Character {
+			area.X += t.Area.Width * 0.75
 			offSet = -offSet
 		}
 		//Cerco lo spazio dove inserirlo
-		for j := range 4 {
-
-			found := false
-			for _, m := range t.Members {
-				if m.X == area.X+offSet*float64(j) {
-					found = true
-					break
-				}
-			}
-			if !found {
-				area.X += offSet * float64(j)
-				if !t.AddChild(container.Child{C: NewEntityView(members[i], area)}) {
-					fmt.Println("daje")
+		for j := range maxMembers {
+			slot := area.Move(offSet*float64(j), 0)
+			if t.isFree(slot) {
+				if !t.AddChild(container.Child{C: NewEntityView(members[i], slot)}) {
+					fmt.Println("Impossibile mostrare", members[i].Name)
 				}
 				break
 			}
@@ -66,11 +60,21 @@ func (t *Team) AddMember(members ...*entity.EntityData) bool {
 	}
 	return true
 }
+
+func (t *Team) isFree(slot guihandler.Area) bool {
+	for _, m := range t.Members {
+		if m.Panel.GetComponent().X == slot.X {
+			return false
+		}
+	}
+	return true
+}
+
 func (t *Team) AddChild(children ...container.Child) bool {
 	success := true
 	for i := range children {
 		e, ok := children[i].C.(*EntityView)
-		if ok && len(t.Members) < 4 && t.GetComponent().Area.Contains(children[i].C.GetComponent().Area) {
+		if ok && len(t.Members) < maxMembers && t.GetComponent().Area.Inset(-0.01).Contains(children[i].C.GetComponent().Area) {
 
 			//Setto l'id
 			var app uint8 = 0
@@ -105,9 +109,25 @@ func (t *Team) RemoveChild(ids ...uint8) bool {
 	return success
 }
 
+// Find restituisce la vista di un'entità, nil se non è più a schermo
+func (t *Team) Find(e *entity.EntityData) *EntityView {
+	for _, m := range t.Members {
+		if m.Data == e {
+			return m
+		}
+	}
+	return nil
+}
+
 func (t *Team) Update() error {
-	for _, a := range t.Members {
-		a.Update()
+	for i := len(t.Members) - 1; i >= 0; i-- {
+		if err := t.Members[i].Update(); err != nil {
+			return err
+		}
+		//Chi ha finito l'animazione di morte lascia il campo
+		if t.Members[i].IsGone() {
+			t.RemoveChild(t.Members[i].GetComponent().Id)
+		}
 	}
 	return nil
 }
@@ -125,64 +145,4 @@ func (t *Team) GetChildren() []*entity.EntityData {
 		team[i] = e.Data
 	}
 	return team
-}
-
-// RAPPORTO BASE:ALTEZZA 1:2
-type EntityView struct {
-	*container.Panel
-	Data *entity.EntityData
-}
-
-func NewEntityView(data *entity.EntityData, area guihandler.Area) *EntityView {
-
-	e := &EntityView{
-		Panel: container.NewPanel(area, nil),
-		Data:  data,
-	}
-
-	avatar := component.NewImage(guihandler.GetAvatar(data.Name, data.EntityType), guihandler.Area{
-		X:      float64(e.Area.X + e.Area.Width*0.08),
-		Y:      float64(e.Area.Y + e.Area.Height*0.15),
-		Width:  float64(e.Area.Width * 0.85),
-		Height: float64(e.Area.Height * 0.81),
-	})
-	healthBar := component.NewProgressBar(component.HealthBar, data, component.BorderOptions{},
-		guihandler.Area{
-			X:      area.X + area.Width*0.05,
-			Y:      area.Y + area.Height*0.05,
-			Width:  area.Width * 0.90,
-			Height: area.Height * 0.04,
-		},
-	)
-	staminaBar := component.NewProgressBar(component.StaminaBar, data, component.BorderOptions{},
-		guihandler.Area{
-			X:      area.X + area.Width*0.05,
-			Y:      area.Y + area.Height*0.09,
-			Width:  area.Width * 0.90,
-			Height: area.Height * 0.02,
-		},
-	)
-	manaBar := component.NewProgressBar(component.ManaBar, data, component.BorderOptions{},
-		guihandler.Area{
-			X:      area.X + area.Width*0.05,
-			Y:      area.Y + area.Height*0.11,
-			Width:  area.Width * 0.90,
-			Height: area.Height * 0.02,
-		},
-	)
-	e.AddChild([]container.Child{{C: healthBar}, {C: staminaBar},
-		{C: manaBar}, {C: avatar}}...)
-
-	return e
-}
-
-func (e *EntityView) Update() error {
-	return e.Panel.Update()
-}
-func (e *EntityView) Draw(screen *ebiten.Image) {
-	e.Panel.Draw(screen)
-}
-
-func (e *EntityView) GetComponent() *component.ComponentData {
-	return e.ComponentData
 }

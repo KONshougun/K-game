@@ -24,7 +24,7 @@ func (b *Background) Update() error {
 
 func (b *Background) Draw(screen *ebiten.Image) {
 	if b.Image != nil {
-		opts := ebiten.DrawImageOptions{}
+		opts := ebiten.DrawImageOptions{Filter: ebiten.FilterLinear}
 
 		imgBounds := b.Image.Bounds()
 		scaleX := b.Area.Width / float64(imgBounds.Dx())

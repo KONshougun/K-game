@@ -98,9 +98,9 @@ func NewCharacter(name CharacterName, a *armor.Armor, w *weapon.Weapon, wt weapo
 	})
 	c.AddEffect(event.EndFight, effect.None, effect.Slow, func(evt event.EventData) event.EventData {
 		c.AbilitiesCdReset()
-		c.CurrHp = c.MaxHp / c.Stats[stat.Hp]
-		c.CurrSt = c.MaxSt / c.Stats[stat.St]
-		c.CurrMp = c.MaxMp / c.Stats[stat.Mp]
+		c.CurrHp = c.Stats[stat.Hp] / c.MaxHp
+		c.CurrSt = c.Stats[stat.St] / c.MaxSt
+		c.CurrMp = c.Stats[stat.Mp] / c.MaxMp
 		return evt
 	})
 
